@@ -68,7 +68,7 @@ function Stats({ play }: { play: DanPlay }) {
     )
   )
 }
-function Result({ record, track }: { record: DanRecord; track: Track }) {
+function Result({ record, track, mode }: { record: DanRecord; track: Track; mode: number }) {
   const { t } = useI18n()
   const { play, status, best, singles, line } = record
   const pass = status === 'PASS'
@@ -96,8 +96,7 @@ function Result({ record, track }: { record: DanRecord; track: Track }) {
           {pass &&
             track === 'standard' &&
             best &&
-            best.judge !== 'D' &&
-            best.judge !== 'E' &&
+            (mode === 6 ? best.judge === 'E' : best.judge !== 'D' && best.judge !== 'E') &&
             best.acc > play.acc &&
             best.acc >= line && (
               <details>
@@ -227,6 +226,9 @@ export function DanProfile({
     year: false,
   })
   const selected = sets[index] ?? sets[0]
+  const notice = (s: DanSet) => s.leaderboardOpen === false
+    ? t('dan.closedLeaderboard')
+    : !s.courses.length ? t(s.series === 'v4' ? 'dan.empty' : 'dan.none') : null
   const visible = sets.filter(
     (s) =>
       s === selected &&
@@ -320,21 +322,21 @@ export function DanProfile({
         {sortControl}
         {ruleLabel(selected)}
         {visible.some(available) && tabs(track, setTrack)}
-        <button className="dan-more" onClick={() => open(selected)}>
+        {!!selected.courses.length && <button className="dan-more" onClick={() => open(selected)}>
           {t('dan.records')}
-        </button>
-        {rating && selected.rating && (
+        </button>}
+        {rating && selected.courses.length > 0 && selected.rating && (
           <button className="dan-accent" onClick={() => open(selected, true)}>
             {t('dan.rating')}
           </button>
         )}
       </div>
-      {selected.series === 'v4' && !selected.courses.length && <p>{t('dan.empty')}</p>}
+      {notice(selected) && <p role="status" className="dan-mode-empty">{notice(selected)}</p>}
       {visible.map((s) => {
         const k = available(s) ? track : 'standard'
         const peak = highest(s, k)
         const record = peak?.[k]
-        const id = sets.indexOf(s) + '-' + k
+        const id = (s.series ?? name(s)) + '-' + k
         const unfolded = expanded.includes(id)
         return (
           <div key={id} className="dan-block">
@@ -367,7 +369,7 @@ export function DanProfile({
             </button>
             {unfolded && (
               <>
-                {record && <Result record={record} track={k} />}
+                {record && <Result key={peak?.cid} mode={s.mode} record={record} track={k} />}
                 {list(s, k)
                   .reverse()
                   .filter((c) => c !== peak)
@@ -418,7 +420,7 @@ export function DanProfile({
           >
             {t('dan.records')}
           </button>
-          {rating && active.rating && (
+          {rating && !notice(active) && active.rating && (
             <button
               aria-pressed={view.skills}
               onClick={() => setView({ ...view, skills: true })}
@@ -447,9 +449,12 @@ export function DanProfile({
             </button>
           ))}
           {available(active) &&
-            tabs(key, (v) => setView({ ...view, track: v, cid: 0 }))}
+            tabs(key, (v) => {
+              setTrack(v)
+              setView({ ...view, track: v, cid: 0 })
+            })}
         </div>
-        {view.skills ? (
+        {notice(active) ? <p role="status">{notice(active)}</p> : view.skills ? (
           <>
             <div className="dan-row">
               {[false, true].map((v) => (
@@ -492,6 +497,7 @@ export function DanProfile({
                 <Result
                   key={view.index + key + course.cid}
                   track={key}
+                  mode={active.mode}
                   record={course[key]!}
                 />
               </>

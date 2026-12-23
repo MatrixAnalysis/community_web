@@ -41,6 +41,20 @@
 - 服务端核验判定、原始精度、MOD 和暂停。Ring 要求 E 判 ≥97%，6K 与 Catch 要求 C 判 ≥96%，这三者均无 MOD、无暂停。4K v3 按客户端与段位区分，Malody V 常规 0–5、6–10、发狂 1–5、6–Final 分别为 95%、95.5%、96%、96.5%，4.3.7 常规 95%、发狂 96%。标准与后光分开统计。其他条件满足且低于线不超过 0.05 个百分点为 Choke。未挑战 NONE。
 - rating 可选。lifetime 为生涯，year 为近一年，gokou 下同。评分算法需与维护者确认。不要向正式接口写入演示成绩。
 
+## V50 在线排行榜状态
+
+服务端根据官方排行榜配置，在 data.sets 每个系列上返回布尔值 leaderboardOpen。6K、Ring、Catch 分别判断。关闭时仍须返回系列，courses 传空数组，省略 rating。以下为关闭示例，并非实际开放状态。
+
+```json
+[
+  {"series":"6k","mode":0,"keyCount":6,"version":"v1","leaderboardOpen":false,"courses":[]},
+  {"series":"ring","mode":6,"version":"v1","leaderboardOpen":false,"courses":[]},
+  {"series":"catch","mode":3,"version":"v1","leaderboardOpen":false,"courses":[]}
+]
+```
+
+false 显示“该段位未开放在线排行榜，暂时无法获取段位成绩”，忽略残留成绩和评分。true 按原协议返回可用成绩或 NONE。缺字段兼容旧接口，不推断关榜。请求失败、隐私隐藏和玩家无成绩均不能当作关榜。不要省略关闭的系列或只返回空 sets。4K v3 不受影响，4K v4 继续预留。
+
 ## 前端类型原文
 
 ```ts
@@ -66,6 +80,7 @@ export type DanRating = {
   axes: { name: string; value: number; label: string; cid: number }[]
 }
 export type DanSet = {
+  leaderboardOpen?: boolean
   series?: 'v3' | 'v4' | '6k' | 'ring' | 'catch'
   name?: string
   mode: number

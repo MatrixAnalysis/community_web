@@ -2073,6 +2073,7 @@ export type DanRating = {
   axes: { name: string; value: number; label: string; cid: number }[]
 }
 export type DanSet = {
+  leaderboardOpen?: boolean
   series?: 'v3' | 'v4' | '6k' | 'ring' | 'catch'
   name?: string
   mode: number
