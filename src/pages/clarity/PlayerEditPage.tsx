@@ -1,3 +1,4 @@
+import '../../styles/dan.css'
 import {
   useEffect,
   useMemo,
@@ -62,6 +63,8 @@ export function PlayerEditPage() {
   const { isLoggedIn, uid: sessionUid, openAuth, updateUserName } = useAuth()
   const { toast } = useToast()
 
+  const [showDan, setShowDan] = useState(true)
+  const [showRating, setShowRating] = useState(true)
   const [info, setInfo] = useState<RespPlayerInfoData | undefined>()
   const [loading, setLoading] = useState(false)
   const [loadError, setLoadError] = useState('')
@@ -123,6 +126,8 @@ export function PlayerEditPage() {
           return
         }
         const data = resp.data ?? (resp as unknown as RespPlayerInfoData)
+        setShowDan(data.showDanCertification !== 0)
+        setShowRating(data.showDanRating !== 0)
         setInfo({ ...data, uid: data.uid ?? session.uid })
         setName(data.name ?? data.username ?? '')
         const g = data.gender
@@ -259,6 +264,9 @@ export function PlayerEditPage() {
     const trimmedName = name.trim()
     try {
       const resp = await savePlayerInfo({
+        showDanCertification: info?.showDanCertification === undefined ? undefined : showDan ? 1 : 0,
+        showDanRating: info?.showDanCertification === undefined || info?.showDanRating === undefined
+          ? undefined : showRating ? 1 : 0,
         name: trimmedName || undefined,
         gender: Number(gender),
         area: Number(area),
@@ -854,6 +862,17 @@ export function PlayerEditPage() {
                 </div>
               </div>
 
+              {info?.showDanCertification !== undefined && (
+                <fieldset className="dan-settings">
+                  <legend>{t('dan.display')}</legend>
+                  <label><input type="checkbox" checked={showDan} onChange={e => setShowDan(e.target.checked)} />
+                    {t('dan.show')}</label>
+                  {info.showDanRating !== undefined && (
+                    <label><input type="checkbox" disabled={!showDan} checked={showRating}
+                      onChange={e => setShowRating(e.target.checked)} />{t('dan.rating')}</label>
+                  )}
+                </fieldset>
+              )}
               <div className="player-edit-footer">
                 <div className="player-edit-status">
                   {saveError ? (

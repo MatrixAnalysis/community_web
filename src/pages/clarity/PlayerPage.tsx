@@ -1,3 +1,5 @@
+import { DanModes } from '../../components/DanModes'
+import { useDanSets } from '../../components/useDanSets'
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import {
   fetchPlayerAchievements,
@@ -247,6 +249,8 @@ export function PlayerPage() {
   )
 
   const [info, setInfo] = useState<RespPlayerInfoData | undefined>()
+  const danSets = useDanSets(playerId && info?.uid === playerId &&
+    (info.showDanCertification === 1 || info.showDanCertification === null) ? playerId : undefined)
   const [infoLoading, setInfoLoading] = useState(false)
   const [infoError, setInfoError] = useState('')
   const [bannerBroken, setBannerBroken] = useState(false)
@@ -1175,6 +1179,13 @@ export function PlayerPage() {
           </div>
         )}
       </section>
+
+      {danSets.length > 0 && (
+        <section className="section-block">
+          <DanModes key={playerId} sets={danSets} mode={activeRank?.mode ?? selectedMode ?? danSets[0].mode}
+            rating={info?.showDanRating === 1 || info?.showDanRating === null} />
+        </section>
+      )}
 
       {/* ===================================================================
           3. FULL-WIDTH PERSONAL BIO / WIKI (TOP OF DETAIL AREA)

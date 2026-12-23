@@ -758,6 +758,8 @@ export type RespLogin = {
 }
 
 export type RespPlayerInfoData = {
+  showDanCertification?: 0 | 1 | null
+  showDanRating?: 0 | 1 | null
   // 上游 Phase 2 内联：奖状与成就数，个人主页无需额外两次点查
   labels?: Array<{ item: number; count: number }>
   achievementCount?: number
@@ -1478,6 +1480,8 @@ export const deletePlayerBanner = () =>
   postForm<PackBase>('/upload/banner/delete', { allowBizError: true })
 
 export const savePlayerInfo = (payload: {
+  showDanCertification?: 0 | 1 | null
+  showDanRating?: 0 | 1 | null
   name?: string
   birth?: string
   gender?: number
@@ -1487,6 +1491,8 @@ export const savePlayerInfo = (payload: {
   postForm<PackBase>('/player/info', {
     allowBizError: true,
     body: {
+      showDanCertification: payload.showDanCertification ?? undefined,
+      showDanRating: payload.showDanRating ?? undefined,
       name: payload.name,
       birth: payload.birth,
       gender: payload.gender,
@@ -2044,3 +2050,45 @@ export const fetchRoomHistoryLog = (params: { mid: string | number }) => {
   }
   return getText(`/history/${encodeURIComponent(cleanMid)}`)
 }
+
+export type DanPlay = {
+  client: string
+  judge: 'A' | 'B' | 'C' | 'D' | 'E'
+  acc: number
+  date: string
+  stats?: [number, number, number, number, number, number]
+}
+type DanResult = {
+  status: 'PASS' | 'Choke' | 'FAIL' | 'NONE'
+  line: number
+  play?: DanPlay
+}
+export type DanRecord = DanResult & {
+  best?: DanPlay
+  singles?: (DanResult & { skill: string; cid: number; title: string; first?: DanResult })[]
+}
+export type DanRating = {
+  score: string
+  max: number
+  axes: { name: string; value: number; label: string; cid: number }[]
+}
+export type DanSet = {
+  leaderboardOpen?: boolean
+  series?: 'v3' | 'v4' | '6k' | 'ring' | 'catch'
+  name?: string
+  mode: number
+  keyCount?: number
+  version: string
+  courses: {
+    cid: number
+    label: string
+    mark?: string
+    group?: string
+    standard: DanRecord
+    gokou?: DanRecord
+  }[]
+  rating?: { lifetime?: DanRating; year?: DanRating; gokou?: { lifetime?: DanRating; year?: DanRating } }
+}
+
+export const fetchPlayerDan = (touid: number) =>
+  getJson<PackBase & { data?: { uid: number; sets: DanSet[] } }>('/player/dan', { params: { touid } })
