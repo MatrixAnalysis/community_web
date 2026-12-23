@@ -83,6 +83,7 @@ function Result({ record, track, mode }: { record: DanRecord; track: Track; mode
           <>
             <span>{play.client}</span>
             <time>{play.date}</time>
+            {Array.isArray(play.mods) && <span>{play.mods.join(' + ') || t('dan.noMods')}</span>}
           </>
         )}
         <span>
@@ -90,6 +91,8 @@ function Result({ record, track, mode }: { record: DanRecord; track: Track; mode
         </span>
         {play && <Score play={play} />}
       </div>
+      {status === 'FAIL' && record.failReason === 'INVALID_MOD' && <p>{t('dan.invalid')}</p>}
+      {pass && !play && <p>{t('dan.noDetails')}</p>}
       {play && (
         <>
           <Stats play={play} />
@@ -299,7 +302,8 @@ export function DanProfile({
   const ruleLabel = (s: DanSet) => {
     const rule = s.series === 'ring' ? 'E ≥ 97%' :
       s.series === 'catch' || s.series === '6k' ? 'C ≥ 96%' : ''
-    return rule ? <small>{rule} · {t('dan.clean')}</small> : null
+    if (s.series === 'v4') return null
+    return <small>{rule && rule + ' · '}{t('dan.allowed')} · Const / Flip / Dash / Rush / Random</small>
   }
   const groups = [...new Set(courses.map((c) => c.group ?? ''))]
   return (
@@ -362,7 +366,7 @@ export function DanProfile({
                     {record.play.client}
                   </>
                 ) : (
-                  t('dan.none')
+                  t(peak ? 'dan.noDetails' : 'dan.none')
                 )}
               </span>
               <span>{unfolded ? '⌃' : '⌄'}</span>
@@ -386,7 +390,7 @@ export function DanProfile({
                         <b data-result={r.status}>
                           {(r.status === 'NONE' ? t('dan.none') : r.status)}
                         </b>
-                        {r.play ? <Score play={r.play} /> : <span>—</span>}
+                        {r.play ? <Score play={r.play} /> : <span>{r.status === 'PASS' ? t('dan.noDetails') : '—'}</span>}
                         <time>{r.play?.date}</time>›
                       </button>
                     )

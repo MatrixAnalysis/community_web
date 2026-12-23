@@ -1,6 +1,6 @@
-# 玩家段位认证 V49 · v3 服务端对接
+# 玩家段位认证 V51 · v3 服务端对接
 
-以下是前端期望的协议，尚未联调。默认 API 根地址为 https://api.mugzone.net/api，可由 VITE_API_BASE 覆盖。
+以下为 V51 对接约定，新增字段需服务端支持。默认 API 根地址为 https://api.mugzone.net/api，可由 VITE_API_BASE 覆盖。
 
 ## 资料与偏好
 
@@ -38,8 +38,29 @@
 - series / mode / keyCount / SID 分别为 v3 / 0 / 4 / 5000、6000，6k / 0 / 6 / 17340，ring / 6 / 省略 / 5210，catch / 3 / 省略 / 6767。4K v4 由前端预留。SID 用于后端定位谱集，整段和单谱分别按真实 CID 关联。
 - courses 必须按段位从低到高排列，常规在前、发狂在后。最后一条 PASS 为生涯最高。mark 使用 REG-00 至 REG-10、EX-01 至 EX-09、EX-FINAL，无字标时省略并使用 label。
 - standard 必填，gokou 仅适用于支持后光的系列。play 为首次合格记录，未过时可给最佳尝试。best 为对应轨道更高的历史最佳。singles 保存各单谱结果，first 可附首次结果。stats 顺序为总分、最大连击、BEST、COOL、GOOD、MISS。acc 和 line 均用百分数数值。
-- 服务端核验判定、原始精度、MOD 和暂停。Ring 要求 E 判 ≥97%，6K 与 Catch 要求 C 判 ≥96%，这三者均无 MOD、无暂停。4K v3 按客户端与段位区分，Malody V 常规 0–5、6–10、发狂 1–5、6–Final 分别为 95%、95.5%、96%、96.5%，4.3.7 常规 95%、发狂 96%。标准与后光分开统计。其他条件满足且低于线不超过 0.05 个百分点为 Choke。未挑战 NONE。
+- 服务端核验判定、原始精度和 MOD。Ring 要求 E 判 ≥97%，6K 与 Catch 要求 C 判 ≥96%。4K v3 按客户端与段位区分，Malody V 常规 0–5、6–10、发狂 1–5、6–Final 分别为 95%、95.5%、96%、96.5%，4.3.7 常规 95%、发狂 96%。标准与后光分开统计。其他条件满足且低于线不超过 0.05 个百分点为 Choke。未挑战 NONE。
 - rating 可选。lifetime 为生涯，year 为近一年，gokou 下同。评分算法需与维护者确认。不要向正式接口写入演示成绩。
+
+## V51 统一 MOD 白名单
+
+4K v3（标准及后光）、6K、Ring、Catch 共用。4K v4 保持预留。仅调整 MOD 条件，判定档位和准度基准不变。仅检查实际使用的游戏 MOD，判定、客户端等独立字段不属于 MOD。
+
+- 允许无 MOD 或 Const、Flip、Dash、Rush、Random 任意组合。只要存在 Slow 或任意其他 MOD，该次成绩无效，即使 ACC 达线。不得用字符串包含判断。
+- 服务端先按客户端版本将原始标记解码为完整的 MOD 名称列表，保留未知位。空数组代表确定未使用 MOD。历史字段缺失时回查原始数据，无法确认时标为待核实，不得当作空数组或直接判 FAIL。不要从准度、日期、判定等级推测 MOD。
+- 对每条整段和独立单谱成绩先过滤非法 MOD，再按原有判定、ACC、客户端和轨道规则选择首次合格、历史最佳和能力统计。非法高分不得覆盖较低的有效合格成绩。只有展示的失败尝试确因非法 MOD 失效时返回 failReason = INVALID_MOD，不能判为 Choke。
+- play、best 及单谱 play 可带 mods。例：合法 ["Flip","Rush"]，非法 ["Flip","Slow"]。旧接口缺少 mods 时前端不显示 MOD 信息，仍以服务端 status 为准。
+- 上线时重算历史记录并更新缓存。排行榜只有单条最高纪录时，需补查历史，不能据此断言玩家从未合格。
+
+服务端判定示意（输入为已解码的完整列表）：
+
+```js
+const allowed = new Set(['const', 'flip', 'dash', 'rush', 'random'])
+function checkMods(mods) {
+  if (!Array.isArray(mods)) return 'UNKNOWN'
+  return mods.every(m => typeof m === 'string' && allowed.has(m.trim().toLowerCase()))
+    ? 'OK' : 'INVALID_MOD'
+}
+```
 
 ## V50 在线排行榜状态
 
@@ -59,6 +80,7 @@ false 显示“该段位未开放在线排行榜，暂时无法获取段位成�
 
 ```ts
 export type DanPlay = {
+  mods?: string[]
   client: string
   judge: 'A' | 'B' | 'C' | 'D' | 'E'
   acc: number
@@ -66,6 +88,7 @@ export type DanPlay = {
   stats?: [number, number, number, number, number, number]
 }
 type DanResult = {
+  failReason?: string
   status: 'PASS' | 'Choke' | 'FAIL' | 'NONE'
   line: number
   play?: DanPlay

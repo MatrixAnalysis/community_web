@@ -2052,6 +2052,7 @@ export const fetchRoomHistoryLog = (params: { mid: string | number }) => {
 }
 
 export type DanPlay = {
+  mods?: string[]
   client: string
   judge: 'A' | 'B' | 'C' | 'D' | 'E'
   acc: number
@@ -2059,6 +2060,7 @@ export type DanPlay = {
   stats?: [number, number, number, number, number, number]
 }
 type DanResult = {
+  failReason?: string
   status: 'PASS' | 'Choke' | 'FAIL' | 'NONE'
   line: number
   play?: DanPlay

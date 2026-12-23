@@ -12,6 +12,12 @@ function normalizeSets(sets: DanSet[]): DanSet[] {
     if (leaderboardOpen === false) return [{ ...set, courses: [], rating: undefined }]
     if (!Array.isArray(s.courses) || (!s.courses.length && !gated && series !== 'v4') ||
         !s.courses.every(c => c?.standard?.status)) return []
+    if (series === '6k') {
+      const rank = (label: string) => /^start/i.test(label) ? 0 : parseInt(label, 10)
+      if (s.courses.every(c => Number.isFinite(rank(c.label)))) {
+        set.courses = [...s.courses].sort((a, b) => rank(a.label) - rank(b.label))
+      }
+    }
     return [set]
   })
 }
