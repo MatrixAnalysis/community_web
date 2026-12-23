@@ -1,3 +1,4 @@
+import { useTheme } from '../context/ThemeContext'
 import { type ReactNode, useRef, useState } from 'react'
 import {
   type DanSet,
@@ -12,37 +13,22 @@ import '../styles/dan.css'
 type Course = DanSet['courses'][number]
 type Track = 'standard' | 'gokou'
 function Logo({ course, track }: { course?: Course; track: Track }) {
+  const { resolvedTheme } = useTheme()
   if (!course) return <>—</>
   const { mark, label } = course
   if (!mark || !/^(REG-(0[0-9]|10)|EX-(0[1-9]|FINAL))$/.test(mark))
     return <strong className="dan-word">{label}</strong>
+  // Dark folders contain pale artwork for dark surfaces.
+  const darkSurface = mark === 'EX-FINAL' && resolvedTheme === 'dark'
+  const folder = track === 'standard'
+    ? (darkSurface ? 'Standard_Dark' : 'Standard')
+    : (darkSurface ? 'Gokou_Dark' : 'Gokou_Light')
   return (
-    <>
-      {mark === 'EX-FINAL' && (
-        <img
-          alt={label}
-          className="dan-logo dan-dark"
-          src={
-            import.meta.env.BASE_URL +
-            'dan/' +
-            (track === 'standard' ? 'Standard_Dark' : 'Gokou_Dark') +
-            '/EX-FINAL.webp'
-          }
-        />
-      )}
-      <img
-        className={mark === 'EX-FINAL' ? 'dan-logo dan-light' : 'dan-logo'}
-        alt={label}
-        src={
-          import.meta.env.BASE_URL +
-          'dan/' +
-          (track === 'standard' ? 'Standard' : 'Gokou_Light') +
-          '/' +
-          mark +
-          '.webp'
-        }
-      />
-    </>
+    <img
+      className="dan-logo"
+      alt={label}
+      src={import.meta.env.BASE_URL + 'dan/' + folder + '/' + mark + '.webp'}
+    />
   )
 }
 function Score({ play }: { play: DanPlay }) {
