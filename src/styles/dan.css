@@ -147,20 +147,14 @@
     column-gap: clamp(14px, 2vw, 32px);
   }
 }
-@font-face {
-  font-family: MaFont;
-  src: url('/dan/fonts/MaFont-Regular.woff') format('woff');
-  font-display: swap;
-}
-@font-face {
-  font-family: MaFont;
-  src: url('/dan/fonts/MaFont-Bold.woff') format('woff');
+.dan-panel, .dan-panel dialog { font-family: var(--font-sans); }
+.dan-panel .dan-score, .dan-panel .dan-stats b {
+  font-family: var(--font-display);
   font-weight: 700;
-  font-display: swap;
+  letter-spacing: -0.03em;
+  font-variant-numeric: tabular-nums;
 }
-.dan-panel {
-  font-family: MaFont, system-ui, sans-serif;
-}
+.dan-panel time { font-variant-numeric: tabular-nums }
 .dan-panel dialog {
   width: min(1320px, 96vw);
   overscroll-behavior: contain;
@@ -409,4 +403,11 @@
     position: relative;
     left: min(0px, 28px - 50%);
   }
+}
+@media (min-width: 701px) {
+  .dan-panel .dan-row > .dan-score-group > .dan-score {
+    font-size: clamp(20px, 2.2vw, 25px);
+    line-height: 1.15;
+  }
+  .dan-panel .dan-units .dan-row > .dan-score-group > .dan-score { font-size: 1rem }
 }

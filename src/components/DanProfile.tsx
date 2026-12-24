@@ -46,7 +46,7 @@ function Score({ play }: { play: DanPlay }) {
   return (
     <span className="dan-score-group">
     <DanMods mods={play.mods} />
-    <strong className="dan-score">
+    <strong className="dan-score num">
       <span
         style={{
           color: {
