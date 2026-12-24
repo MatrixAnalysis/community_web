@@ -305,3 +305,15 @@
 
 .dan-panel button:disabled { opacity: .35; cursor: default; }
 .dan-mode-empty { color: var(--ink-500); }
+
+.dan-panel button[data-unplayed="true"] :is(.dan-logo, .dan-cover, .dan-word) {
+  filter: grayscale(1);
+  opacity: .58;
+}
+.dan-debug pre {
+  text-align: left;
+  max-height: 18rem;
+  overflow: auto;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}

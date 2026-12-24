@@ -1,3 +1,4 @@
+import { danDisplay } from './danDisplay'
 import { useTheme } from '../context/ThemeContext'
 import { type ReactNode, useRef, useState } from 'react'
 import {
@@ -68,9 +69,10 @@ function Stats({ play }: { play: DanPlay }) {
     )
   )
 }
-function Result({ record, track, mode }: { record: DanRecord; track: Track; mode: number }) {
+function Result({ series, mark, record, track, mode }: { series: DanSet["series"]; mark?: string; record: DanRecord; track: Track; mode: number }) {
   const { t } = useI18n()
-  const { play, status, best, singles, line } = record
+  const { play, status, best, singles } = record
+  const { line, mismatch, note } = danDisplay(series, mark, record)
   const pass = status === 'PASS'
   const [first, setFirst] = useState(false)
   return (
@@ -87,11 +89,18 @@ function Result({ record, track, mode }: { record: DanRecord; track: Track; mode
           </>
         )}
         <span>
-          {t('dan.line')} {line.toFixed(2)}%
+          {t('dan.line')}  {line === undefined ? '—' : line.toFixed(2) + '%'}
+          {mismatch && <small> ({t('dan.apiLine')} {record.line.toFixed(2)}%)</small>}
         </span>
         {play && <Score play={play} />}
       </div>
-      {status === 'FAIL' && record.failReason === 'INVALID_MOD' && <p>{t('dan.invalid')}</p>}
+      {note && <p>{t(note)}</p>}
+      {import.meta.env.DEV && new URLSearchParams(window.location.search).get('danDebug') === '1' && (
+        <details className="dan-debug">
+          <summary>API · {series} / {mark} / {track}</summary>
+          <pre>{JSON.stringify(record, null, 2)}</pre>
+        </details>
+      )}
       {pass && !play && <p>{t('dan.noDetails')}</p>}
       {play && (
         <>
@@ -101,7 +110,7 @@ function Result({ record, track, mode }: { record: DanRecord; track: Track; mode
             best &&
             (mode === 6 ? best.judge === 'E' : best.judge !== 'D' && best.judge !== 'E') &&
             best.acc > play.acc &&
-            best.acc >= line && (
+            best.acc >= record.line && (
               <details>
                 <summary>
                   {t('dan.best')} · {best.client} · {best.date}{' '}
@@ -373,7 +382,7 @@ export function DanProfile({
             </button>
             {unfolded && (
               <>
-                {record && <Result key={peak?.cid} mode={s.mode} record={record} track={k} />}
+                {record && <Result series={s.series} mark={peak?.mark} key={peak?.cid} mode={s.mode} record={record} track={k} />}
                 {list(s, k)
                   .reverse()
                   .filter((c) => c !== peak)
@@ -382,7 +391,7 @@ export function DanProfile({
                     return (
                       <button
                         key={c.cid}
-                        className="dan-line"
+                        className="dan-line" data-unplayed={r.status === 'NONE'}
                         onClick={() => open(s, false, c.cid)}
                       >
                         {banner(s, c)}
@@ -485,6 +494,7 @@ export function DanProfile({
                     <button
                       key={c.cid}
                       aria-pressed={course === c}
+                      data-unplayed={c[key]?.status === 'NONE'}
                       data-pass={c[key]?.status === 'PASS'}
                       onClick={() => setView({ ...view, cid: c.cid })}
                     >
@@ -501,6 +511,7 @@ export function DanProfile({
                 <Result
                   key={view.index + key + course.cid}
                   track={key}
+                  series={active.series} mark={course.mark}
                   mode={active.mode}
                   record={course[key]!}
                 />

@@ -1,4 +1,4 @@
-# 玩家段位认证 V51 · v3 服务端对接
+# 玩家段位认证 V52 · v3 服务端对接
 
 以下为 V51 对接约定，新增字段需服务端支持。默认 API 根地址为 https://api.mugzone.net/api，可由 VITE_API_BASE 覆盖。
 
@@ -120,3 +120,12 @@ export type DanSet = {
   rating?: { lifetime?: DanRating; year?: DanRating; gokou?: { lifetime?: DanRating; year?: DanRating } }
 }
 ```
+
+## V52 展示与联调
+
+沿用 V51 接口。仅在 v3 的 mark 和 play.client 均可识别时按规则展示合格线。若与接口 line 不同，同时列出接口原值。缺少游玩详情时沿用接口值。前端不改写 status，不推断 MOD，不互相补算标准和后光。
+
+FAIL 且准度达线时提示核查资格，INVALID_MOD 优先显示明确原因。服务端仍需核查历史认证来源、合格线及 MOD。若 PASS 无 play，保留合格状态并显示详情缺失。
+
+本地开发时在玩家页 URL 加 ?danDebug=1，展开段位详情内的 API 区块查看当前轨道记录。请勿提交玩家原始数据。
+回归测试使用 Node 22.13+ 或 24，运行 node --experimental-strip-types --test scripts/danDisplay.test.mjs。
