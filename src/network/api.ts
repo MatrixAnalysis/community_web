@@ -86,6 +86,8 @@ const NON_CACHEABLE_GET_PREFIXES = [
   '/web/auth/',
   '/upload/',
   '/player/image',
+  // 段位成绩随隐私设置与官方排行榜配置变化，不进 3 分钟 GET 缓存。
+  '/player/dan',
   '/event/image',
   '/community/song/cover',
   '/account/msg/unread',
@@ -786,6 +788,8 @@ export type RespPlayerInfoData = {
   area?: number
   country?: number
   birth?: number
+  // 服务端按生日算出的整数年龄，供非本人会话展示；无有效生日时字段缺席
+  age?: number
   lastPlay?: number
   last_play?: number
   playTime?: number

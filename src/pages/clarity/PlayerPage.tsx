@@ -763,7 +763,11 @@ export function PlayerPage() {
 
   const joinedDate = toDateValue(info?.regtime)
   const lastPlayDate = toDateValue(lastPlayValue)
-  const ageVal = formatAge(info?.birth)
+  // 服务端只给本人下发 birth，其他会话用整数 age；兼容旧后端/本人态回落到 birth
+  const ageVal =
+    typeof info?.age === 'number' && Number.isInteger(info.age) && info.age >= 0 && info.age < 150
+      ? info.age
+      : formatAge(info?.birth)
   const chartKeyword = info?.username || displayName
 
   // Smoothly animate badge viewport block-size when expanding carousel <-> multi-row grid

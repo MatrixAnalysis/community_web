@@ -64,7 +64,9 @@ export function PlayerEditPage() {
   const { toast } = useToast()
 
   const [showDan, setShowDan] = useState(true)
-  const [showRating, setShowRating] = useState(true)
+  // 能力分析（rating）暂无数据源：入口、读取与保存链路先注释保留，后端字段与接口不变。
+  // 待 rating 算法 / axes 接入后整体恢复，避免现在勾了开关却没有任何可见内容。
+  // const [showRating, setShowRating] = useState(true)
   const [info, setInfo] = useState<RespPlayerInfoData | undefined>()
   const [loading, setLoading] = useState(false)
   const [loadError, setLoadError] = useState('')
@@ -127,7 +129,7 @@ export function PlayerEditPage() {
         }
         const data = resp.data ?? (resp as unknown as RespPlayerInfoData)
         setShowDan(data.showDanCertification !== 0)
-        setShowRating(data.showDanRating !== 0)
+        // setShowRating(data.showDanRating !== 0)
         setInfo({ ...data, uid: data.uid ?? session.uid })
         setName(data.name ?? data.username ?? '')
         const g = data.gender
@@ -265,8 +267,8 @@ export function PlayerEditPage() {
     try {
       const resp = await savePlayerInfo({
         showDanCertification: info?.showDanCertification === undefined ? undefined : showDan ? 1 : 0,
-        showDanRating: info?.showDanCertification === undefined || info?.showDanRating === undefined
-          ? undefined : showRating ? 1 : 0,
+        // showDanRating: info?.showDanRating === undefined
+        //   ? undefined : showRating ? 1 : 0,
         name: trimmedName || undefined,
         gender: Number(gender),
         area: Number(area),
@@ -867,10 +869,12 @@ export function PlayerEditPage() {
                   <legend>{t('dan.display')}</legend>
                   <label><input type="checkbox" checked={showDan} onChange={e => setShowDan(e.target.checked)} />
                     {t('dan.show')}</label>
+                  {/* 能力分析开关：rating 数据未接入，先注释保留
                   {info.showDanRating !== undefined && (
                     <label><input type="checkbox" disabled={!showDan} checked={showRating}
                       onChange={e => setShowRating(e.target.checked)} />{t('dan.rating')}</label>
                   )}
+                  */}
                 </fieldset>
               )}
               <div className="player-edit-footer">
