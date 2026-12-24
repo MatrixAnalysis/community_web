@@ -1,5 +1,4 @@
 .dan-settings,
-.dan-panel,
 .dan-panel dialog {
   color: var(--ink-900);
   background: var(--surface);
@@ -316,4 +315,98 @@
   overflow: auto;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
+}
+
+.dan53-dates { padding:12px 0; font-size:13px }
+.dan53-dates summary { cursor:pointer }
+.dan53-filter { gap:4px; padding:8px 0; border-block:1px solid var(--hairline); margin-bottom:10px }
+
+/* NEW RECORD halo, softened for text contrast on both surfaces. */
+.dan-panel {
+  --dan-gokou-tint: linear-gradient(105deg,
+    hsl(46 74% 65% / .32),
+    hsl(26 71% 70% / .30) 26%,
+    hsl(10 64% 73% / .29) 46%,
+    hsl(344 56% 73% / .27) 65%,
+    hsl(296 49% 72% / .29));
+}
+.dan-panel [data-result="GOKOU_ONLY"], .dan54-hint {
+  color: var(--ink-900);
+  background: var(--dan-gokou-tint);
+  border-radius: 9px;
+  padding: 7px 10px;
+  width: fit-content;
+  overflow-wrap: anywhere;
+}
+.dan54-hint { margin: 12px 0; padding: 14px; line-height: 1.65 }
+.dan54-hint details { margin-top: 10px }
+.dan-panel .dan56-tag {
+  display: block;
+  width: fit-content;
+  max-width: 100%;
+  padding: 4px 7px;
+  border-radius: 7px;
+  background: var(--dan-gokou-tint);
+  color: var(--ink-900);
+  font-size: 12px;
+  line-height: 1.4;
+  font-weight: 500;
+  overflow-wrap: anywhere;
+}
+.dan-panel .dan-line .dan-score { font-size: 17px; line-height: 1.25 }
+.dan-panel .dan-line .dan56-tag { font-size: 14px; padding: 7px 10px }
+@media (max-width: 680px) {
+  .dan-panel .dan-line { grid-template-columns: 23% minmax(0,1fr) auto 9px }
+  .dan-panel .dan-line .dan-cover { display:none }
+  .dan-panel .dan-line .dan56-tag { font-size:11px; padding:5px 3px }
+  .dan-panel .dan-line .dan-score { font-size:15px }
+}
+.dan-panel .dan-line > b:is([data-result="PASS"], [data-result="FAIL"], [data-result="Choke"]) {
+  font-size: 16px;
+  line-height: 1.25;
+  font-weight: 700;
+}
+@media (max-width: 680px) {
+  .dan-panel .dan-line > b:is([data-result="PASS"], [data-result="FAIL"], [data-result="Choke"]) { font-size: 14px }
+}
+
+.surface-sheet.dan-panel { color: var(--ink-900); padding: 12px 18px }
+
+.dan-allowed, .dan-mods, .dan-score-group {
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px 7px;
+  min-width: 0;
+}
+.dan-mods .mod-icon-group { flex-wrap: wrap; gap: 1px }
+.dan-mods .mod-icon-item { inline-size: 25px; block-size: 26px; cursor: help }
+.dan-mods .mod-icon-item:focus-visible { outline: 2px solid #199889 }
+.dan-panel .dan-row .dan-score-group { margin-left: auto }
+.dan-score-group .dan-score { margin-left: 0 }
+.dan-panel .dan-line { grid-template-columns: 1fr 1.2fr 1fr 1.25fr .85fr 12px }
+.dan-panel .dan-line .dan-score-group { justify-content: flex-end; flex-direction: row-reverse }
+.dan-panel .dan-line .dan-mods { max-width: 100% }
+.dan-panel dialog .mod-tooltip[popover] { margin:0; inset:auto; width:max-content; color:var(--ink-900) }
+@media(max-width: 680px) {
+  .dan-panel .dan-line { grid-template-columns: 20% minmax(0,1fr) minmax(86px,32%) 9px }
+  .dan-panel .dan-line .dan-score-group { flex-direction: column-reverse; align-items: flex-start }
+  .dan-allowed .mod-icon-item { inline-size: 30px; block-size: 32px }
+}
+
+.dan-panel .dan-stats small[data-judgement] { font-weight: 700 }
+.dan-panel .dan-stats [data-judgement="best"] { color: #CF4E59 }
+.dan-panel .dan-stats [data-judgement="cool"] { color: #CBAF50 }
+.dan-panel .dan-stats [data-judgement="good"] { color: #59A9A3 }
+
+/* Align status labels and badges on one axis without moving the score column. */
+.dan-panel .dan-line > b {
+  justify-self: center;
+  text-align: center;
+}
+@media (min-width: 701px) {
+  .dan-panel .dan-line > b {
+    position: relative;
+    left: min(0px, 28px - 50%);
+  }
 }

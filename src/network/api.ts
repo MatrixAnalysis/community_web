@@ -2051,21 +2051,29 @@ export const fetchRoomHistoryLog = (params: { mid: string | number }) => {
   return getText(`/history/${encodeURIComponent(cleanMid)}`)
 }
 
-export type DanPlay = {
-  mods?: string[]
+export type DanSource = {
   client: string
+  platform?: 'pc' | 'mobile'
   judge: 'A' | 'B' | 'C' | 'D' | 'E'
+  legacy437Overwritten?: boolean
+}
+export type DanPlay = DanSource & {
+  mods?: string[]
   acc: number
   date: string
   stats?: [number, number, number, number, number, number]
 }
-type DanResult = {
+export type DanResult = {
+  verifiedSource?: DanSource
   failReason?: string
   status: 'PASS' | 'Choke' | 'FAIL' | 'NONE'
   line: number
   play?: DanPlay
 }
-export type DanRecord = DanResult & {
+export type DanRecord = Omit<DanResult, 'status'> & {
+  status: DanResult['status'] | 'GOKOU_ONLY'
+  reason?: string
+  lastAttempt?: DanResult
   best?: DanPlay
   singles?: (DanResult & { skill: string; cid: number; title: string; first?: DanResult })[]
 }

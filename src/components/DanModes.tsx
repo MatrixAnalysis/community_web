@@ -55,7 +55,7 @@ export function DanModes({ sets, mode, rating }: Props) {
   return (
     <div id="player-dan" tabIndex={-1}>
       {mode === 0 && editing && group.length > 1 && (
-        <div className="dan-panel">
+        <div className="surface-sheet dan-panel">
           {order.map((id, i) => (
             <div key={id} className="dan-row">
               <span>{labels[id]}</span>
@@ -77,7 +77,7 @@ export function DanModes({ sets, mode, rating }: Props) {
         ) : null} key={mode} sets={group} index={index}
           select={i => { if (mode === 0) choose(group[i].series) }} rating={rating} />
       ) : (
-        <section className="dan-panel dan-row" role="status">
+        <section className="surface-sheet dan-panel dan-row" role="status">
           <b>{t('dan.title')}</b>
           <span className="dan-mode-empty">{t([0,3,6].includes(mode) ? 'dan.none' : 'dan.unsupported')}</span>
         </section>

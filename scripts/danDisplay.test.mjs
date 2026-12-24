@@ -27,3 +27,95 @@ test('preserve other series, missing play and non-failure states', () => {
       {line:97,mismatch:false,note:undefined})
   }
 })
+
+import {prepareDan} from '../src/components/danDisplay.ts'
+for (const [series,labels] of [['6k',['Start','1st','5th','9th']],['v3',['0th','10th','Ex-1','Ex-9','Ex-Final']],['catch',['0th','9th','10th','Final']]]) {
+  test(series+' sorts by level and isolates missing status',()=>{
+    const courses=labels.map((label,cid)=>({cid,label,standard:{status:'PASS'}})).reverse()
+    const out=prepareDan([{series,courses:[...courses,{cid:999,label:'bad'}]}])
+    assert.deepEqual(out.sets[0].courses.map(c=>c.label),labels)
+    assert.deepEqual(out.skipped,[999])
+  })
+}
+test('closed series excludes records and rating',()=>{
+  const s=prepareDan([{series:'ring',leaderboardOpen:false,courses:[{}],rating:{}}]).sets[0]
+  assert.deepEqual(s.courses,[])
+  assert.equal(s.rating,undefined)
+})
+import {danSummary} from '../src/components/danDisplay.ts'
+test('diagnostic summary contains counts only',()=>{
+  const [out]=danSummary([{series:'v3',courses:[{cid:113081,mark:'EX-06',
+    standard:{status:'FAIL',line:96,play:{acc:97.61,client:'Malody V',date:'2025-08-14'}},
+    gokou:{status:'PASS',line:96}}]}])
+  assert.equal(out.lineMismatch,1)
+  assert.equal(out.passWithoutPlay,1)
+  assert.equal(out.checkEligibility,1)
+  assert.doesNotMatch(JSON.stringify(out),/113081|97\.61|2025-08-14/)
+})
+
+test('Gokou-only never copies a score or increments standard passes',()=>{
+ const course={cid:113074,label:'9th',standard:{status:'GOKOU_ONLY',play:{acc:99.72}},gokou:{status:'PASS',verifiedSource:{client:'Malody V',judge:'E'}}}
+ const result=prepareDan([{series:'v3',courses:[course]}]).sets[0]
+ assert.equal(result.courses[0].standard.play,undefined)
+ assert.equal(result.courses.filter(c=>c.standard.status==='PASS').length,0)
+ assert.equal(danSummary([result])[0].gokouOnly,1)
+ assert.equal(prepareDan([{courses:[{...course,gokou:{status:'NONE'}}]}]).skipped.length,1)
+})
+test('legacy failure and confirmed standard pass preserved',()=>{
+ for(const status of ['FAIL','PASS','NONE','Choke']){
+  const course={cid:113074,label:'9th',standard:{status},gokou:{status:'PASS'}}
+  assert.equal(prepareDan([{courses:[course]}]).sets[0].courses[0].standard.status,status)
+ }
+})
+
+import {courseView,courseMatches} from '../src/components/danDisplay.ts'
+test('PASS union counts each course once and does not copy E into standard',()=>{
+ const e={status:'PASS',play:{judge:'E',acc:99.72,mods:[]}}
+ const c={status:'PASS',play:{judge:'C',acc:96.57,mods:[]}}
+ const rows=[{standard:c},{standard:c,gokou:e},{standard:{status:'GOKOU_ONLY'},gokou:e},{standard:{status:'FAIL',play:e.play},gokou:e}]
+ assert.equal(rows.filter(r=>courseMatches(r,'standard','PASS')).length,4)
+ assert.equal(rows.filter(r=>courseMatches(r,'standard','gokouPass')).length,3)
+ assert.equal(rows.filter(r=>courseMatches(r,'standard','notPassed')).length,0)
+ assert.equal(courseView(rows[3],'standard').play,undefined)
+ assert.equal(courseView(rows[1],'standard').play.acc,96.57)
+ assert.equal(courseView(rows[1],'gokou').play.acc,99.72)
+})
+test('no award inferred from E without server PASS',()=>{
+ const r={standard:{status:'FAIL'},gokou:{status:'FAIL',play:{judge:'E',acc:99.99}}}
+ assert.equal(courseMatches(r,'standard','PASS'),false)
+})
+
+function fromServer(play,extra={}) {
+ const gokou={status:'PASS',line:96,play,...extra}
+ const standard={status:'GOKOU_ONLY',line:96}
+ return prepareDan([{series:'v3',courses:[{cid:113081,label:'Ex-6',standard,gokou}]}]).sets[0].courses[0]
+}
+for(const [client,judge,platform,legacy437Overwritten,expected] of [
+ ['Malody V','C','pc',false,false],['Malody V','D','mobile',false,false],
+ ['Malody V','E','pc',false,true],['PE','E','mobile',false,true],
+ ['4.3.7','D','pc',false,true],['4.3.7','E','pc',false,false],
+ ['4.3.7','D','pc',true,false],['4.3.7','D','mobile',false,false],
+ ['4.3.7','E','mobile',false,true],['4.3.7','D',undefined,undefined,true]
+]){
+ test(JSON.stringify([client,judge,platform,legacy437Overwritten]),()=>{
+   const c=fromServer({client,judge,platform,legacy437Overwritten})
+   assert.equal(courseMatches(c,'standard','PASS'),expected)
+   assert.equal(courseMatches(c,'gokou','PASS'),expected)
+   if(!expected) assert.equal(c.gokou.play,undefined)
+ })
+}
+test('no source means no visible Gokou; verified legacy evidence accepted',()=>{
+ assert.equal(fromServer(undefined).gokou.status,'NONE')
+ assert.equal(fromServer(undefined,{verifiedSource:{client:'Malody V',judge:'E'}}).gokou.status,'PASS')
+})
+test('remove stale standard and single scores and stale best separately',()=>{
+ const stale={client:'4.3.7',judge:'D',legacy437Overwritten:true}
+ const ok={client:'Malody V',judge:'E'}
+ const row={status:'PASS',play:stale,line:95}
+ const c=fromServer(ok,{best:stale,singles:[{...row,first:row}]})
+ assert.equal(c.gokou.best,undefined)
+ assert.equal(c.gokou.singles[0].first.status,'NONE')
+ assert.equal(c.gokou.singles[0].play,undefined)
+ const s=prepareDan([{series:'v3',courses:[{cid:1,label:'1st',standard:{...row,play:{...stale,judge:'B'}}}]}])
+ assert.equal(s.sets[0].courses[0].standard.status,'NONE')
+})

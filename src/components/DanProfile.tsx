@@ -1,4 +1,5 @@
-import { danDisplay } from './danDisplay'
+import { ModIcons, resolveModKey } from './ModIcons'
+import { danDisplay, courseMatches, courseView } from './danDisplay'
 import { useTheme } from '../context/ThemeContext'
 import { type ReactNode, useRef, useState } from 'react'
 import {
@@ -32,8 +33,19 @@ function Logo({ course, track }: { course?: Course; track: Track }) {
     />
   )
 }
+const allowedMods = ['Const', 'Flip', 'Dash', 'Rush', 'Random']
+function DanMods({ mods }: { mods?: string[] }) {
+  if (!Array.isArray(mods) || !mods.length) return null
+  const unknown = mods.filter(m => typeof m === 'string' && !resolveModKey(m))
+  return <span className="dan-mods">
+    <ModIcons dan value={mods} size={21} />
+    {unknown.length > 0 && <small>{unknown.join(' + ')}</small>}
+  </span>
+}
 function Score({ play }: { play: DanPlay }) {
   return (
+    <span className="dan-score-group">
+    <DanMods mods={play.mods} />
     <strong className="dan-score">
       <span
         style={{
@@ -50,6 +62,7 @@ function Score({ play }: { play: DanPlay }) {
       </span>{' '}
       {play.acc.toFixed(2)}%
     </strong>
+    </span>
   )
 }
 function Stats({ play }: { play: DanPlay }) {
@@ -58,7 +71,7 @@ function Stats({ play }: { play: DanPlay }) {
       <div className="dan-stats">
         {play.stats.map((n, i) => (
           <div key={i}>
-            <small>
+            <small data-judgement={['', '', 'best', 'cool', 'good', ''][i] || undefined}>
               {['SCORE', 'MAX COMBO', 'BEST', 'COOL', 'GOOD', 'MISS'][i]}
             </small>
             <br />
@@ -69,31 +82,43 @@ function Stats({ play }: { play: DanPlay }) {
     )
   )
 }
-function Result({ series, mark, record, track, mode }: { series: DanSet["series"]; mark?: string; record: DanRecord; track: Track; mode: number }) {
+function Result({ earned, series, mark, record, track }: { earned?: boolean; series: DanSet["series"]; mark?: string; record: DanRecord; track: Track }) {
   const { t } = useI18n()
   const { play, status, best, singles } = record
   const { line, mismatch, note } = danDisplay(series, mark, record)
+  const only = status === 'GOKOU_ONLY'
+  const attempt = record.lastAttempt
   const pass = status === 'PASS'
   const [first, setFirst] = useState(false)
   return (
     <>
       <div className="dan-row">
-        <b data-result={status}>
-          {status === 'NONE' ? t('dan.none') : status}
-        </b>
+        {!(earned && pass) && <b data-result={status}>
+          {only ? t('dan.only54') : status === 'NONE' ? t('dan.none') : status}
+        </b>}
+        {earned && pass && <span className="dan56-tag">{t('dan.only54')}</span>}
         {play && (
           <>
             <span>{play.client}</span>
             <time>{play.date}</time>
-            {Array.isArray(play.mods) && <span>{play.mods.join(' + ') || t('dan.noMods')}</span>}
+            {Array.isArray(play.mods) && !play.mods.length && <span>{t('dan.noMods')}</span>}
           </>
         )}
-        <span>
+        {!only && <span>
           {t('dan.line')}  {line === undefined ? '—' : line.toFixed(2) + '%'}
           {mismatch && <small> ({t('dan.apiLine')} {record.line.toFixed(2)}%)</small>}
-        </span>
+        </span>}
         {play && <Score play={play} />}
       </div>
+      {only && <div className="dan54-hint">
+        {t(record.reason === 'LEGACY_SUMMARY' ? 'dan.legacy56' : 'dan.retryStandard54')}
+        {attempt?.play && (attempt.status === 'FAIL' || attempt.status === 'Choke') &&
+          <details><summary>{t('dan.attempt54')}</summary>
+            <div className="dan-row">{attempt.status} · {attempt.play.client} · {attempt.play.date}
+              <Score play={attempt.play} /></div>
+            <Stats play={attempt.play} />
+          </details>}
+      </div>}
       {note && <p>{t(note)}</p>}
       {import.meta.env.DEV && new URLSearchParams(window.location.search).get('danDebug') === '1' && (
         <details className="dan-debug">
@@ -102,15 +127,8 @@ function Result({ series, mark, record, track, mode }: { series: DanSet["series"
         </details>
       )}
       {pass && !play && <p>{t('dan.noDetails')}</p>}
-      {play && (
-        <>
-          <Stats play={play} />
-          {pass &&
-            track === 'standard' &&
-            best &&
-            (mode === 6 ? best.judge === 'E' : best.judge !== 'D' && best.judge !== 'E') &&
-            best.acc > play.acc &&
-            best.acc >= record.line && (
+      {play && <Stats play={play} />}
+      {pass && best && (!play || best.acc > play.acc) && (
               <details>
                 <summary>
                   {t('dan.best')} · {best.client} · {best.date}{' '}
@@ -118,8 +136,6 @@ function Result({ series, mark, record, track, mode }: { series: DanSet["series"
                 </summary>
                 <Stats play={best} />
               </details>
-            )}
-        </>
       )}
 
       {singles?.length ? (
@@ -229,6 +245,7 @@ export function DanProfile({
   const { t } = useI18n()
   const dialog = useRef<HTMLDialogElement>(null)
   const [track, setTrack] = useState<Track>('standard')
+  const [filters, setFilters] = useState<Record<string,string>>({})
   const [expanded, setExpanded] = useState<string[]>([])
   const [view, setView] = useState({
     index: 0,
@@ -257,7 +274,7 @@ export function DanProfile({
   const list = (s: DanSet, key: Track) => s.courses.filter((c) => c[key])
   const highest = (s: DanSet, key: Track) =>
     list(s, key)
-      .filter((c) => c[key]?.status === 'PASS')
+      .filter((c) => courseMatches(c,key,'PASS'))
       .at(-1)
   const active = sets[view.index] ?? selected
   const key = available(active) ? view.track : 'standard'
@@ -274,7 +291,11 @@ export function DanProfile({
   const graph = view.year ? data?.year : data?.lifetime
   const open = (s: DanSet, skills = false, cid = 0) => {
     setView({ index: sets.indexOf(s), skills, cid, track, year: false })
-    dialog.current?.showModal()
+    // Keep native dialog focus off the first MOD until the user navigates to it.
+    if (dialog.current) {
+      dialog.current.querySelector("b[data-dan-heading]")?.setAttribute("autofocus", "")
+      dialog.current.showModal()
+    }
   }
   const toggle = (id: string) =>
     setExpanded((prev) =>
@@ -312,11 +333,11 @@ export function DanProfile({
     const rule = s.series === 'ring' ? 'E ≥ 97%' :
       s.series === 'catch' || s.series === '6k' ? 'C ≥ 96%' : ''
     if (s.series === 'v4') return null
-    return <small>{rule && rule + ' · '}{t('dan.allowed')} · Const / Flip / Dash / Rush / Random</small>
+    return <span className="dan-allowed"><small>{rule && rule + ' · '}{t('dan.allowed')}</small><DanMods mods={allowedMods} /></span>
   }
   const groups = [...new Set(courses.map((c) => c.group ?? ''))]
   return (
-    <section className="dan-panel">
+    <section className="surface-sheet dan-panel">
       <div className="dan-row">
         <b>{t('dan.title')}</b>
         {sets.length === 1 ? <span>{name(selected)}</span> : (
@@ -335,6 +356,7 @@ export function DanProfile({
         {sortControl}
         {ruleLabel(selected)}
         {visible.some(available) && tabs(track, setTrack)}
+
         {!!selected.courses.length && <button className="dan-more" onClick={() => open(selected)}>
           {t('dan.records')}
         </button>}
@@ -348,9 +370,16 @@ export function DanProfile({
       {visible.map((s) => {
         const k = available(s) ? track : 'standard'
         const peak = highest(s, k)
-        const record = peak?.[k]
+        const record = peak && courseView(peak,k)
         const id = (s.series ?? name(s)) + '-' + k
-        const unfolded = expanded.includes(id)
+        const unfolded = !expanded.includes(id)
+        const all = list(s,k)
+        const hasGokou = k === 'standard' && all.some(c => c.gokou?.status === 'PASS')
+        const filter = filters[id] === 'gokouPass' && !hasGokou ? 'all53' : filters[id] ?? 'all53'
+        const matches = (c: Course, f: string) => courseMatches(c,k,f)
+        const rows = all.slice().reverse().filter(c => filter === 'all53' ? c !== peak : matches(c, filter))
+        const dates = all.filter(c => c[k]?.status === 'PASS' && c[k]?.play?.date)
+          .sort((a,b) => b[k]!.play!.date.localeCompare(a[k]!.play!.date))
         return (
           <div key={id} className="dan-block">
             <button
@@ -362,6 +391,7 @@ export function DanProfile({
               <span>
                 <span className="dan-row">
                   <Logo course={peak} track={k} />
+                  {k === 'standard' && peak?.gokou?.status === 'PASS' && <span className="dan56-tag">{t('dan.only54')}</span>}
                   {record?.play && <Score play={record.play} />}
                 </span>
                 <small>
@@ -375,19 +405,31 @@ export function DanProfile({
                     {record.play.client}
                   </>
                 ) : (
-                  t(peak ? 'dan.noDetails' : 'dan.none')
+                  t(record?.status === 'GOKOU_ONLY' ? 'dan.legacy56' : peak ? 'dan.noDetails' : 'dan.none')
                 )}
               </span>
               <span>{unfolded ? '⌃' : '⌄'}</span>
             </button>
             {unfolded && (
               <>
-                {record && <Result series={s.series} mark={peak?.mark} key={peak?.cid} mode={s.mode} record={record} track={k} />}
-                {list(s, k)
-                  .reverse()
-                  .filter((c) => c !== peak)
+                {dates.length > 0 && <details className="dan53-dates">
+                  <summary>{t('dan.dates53')} · {dates.length}</summary>
+                  {dates.map(c => <button key={c.cid} onClick={()=>open(s,false,c.cid)}>
+                    {c[k]!.play!.date} · {c.label}</button>)}
+                </details>}
+                <div className="dan-row dan53-filter">
+                  {['all53','PASS',...(hasGokou ? ['gokouPass'] : []),'notPassed','NONE'].map(f => <button key={f}
+                    aria-pressed={filter === f} onClick={()=>setFilters(prev=>({...prev,[id]:f}))}>
+                    {f === 'notPassed' ? t('dan.notPassed') : f === 'gokouPass' ? t('dan.only54') : f === 'all53' ? t('dan.all53') : f === 'NONE' ? t('dan.none') : f}
+                    {' '}{f === 'all53' ? all.length : all.filter(c => matches(c, f)).length}
+                  </button>)}
+                </div>
+                {!rows.length && filter !== 'all53' && <p>{t('dan.none')}</p>}
+                {filter === 'all53' && record && <Result earned={k === 'standard' && peak?.gokou?.status === 'PASS'} series={s.series} mark={peak?.mark} key={peak?.cid} record={record} track={k} />}
+                {rows
                   .map((c) => {
-                    const r = c[k]!
+                    const r = courseView(c,k)
+                    const earned = k === 'standard' && c.gokou?.status === 'PASS'
                     return (
                       <button
                         key={c.cid}
@@ -396,9 +438,8 @@ export function DanProfile({
                       >
                         {banner(s, c)}
                         <Logo course={c} track={k} />
-                        <b data-result={r.status}>
-                          {(r.status === 'NONE' ? t('dan.none') : r.status)}
-                        </b>
+                        {earned ? <b className="dan56-tag">{t('dan.only54')}</b> :
+                          <b data-result={r.status}>{r.status === 'NONE' ? t('dan.none') : r.status}</b>}
                         {r.play ? <Score play={r.play} /> : <span>{r.status === 'PASS' ? t('dan.noDetails') : '—'}</span>}
                         <time>{r.play?.date}</time>›
                       </button>
@@ -425,7 +466,7 @@ export function DanProfile({
         }}
       >
         <div className="dan-row">
-          <b>{name(active)}</b>{ruleLabel(active)}
+          <b tabIndex={-1} data-dan-heading>{name(active)}</b>{ruleLabel(active)}
           <button
             className="dan-more"
             aria-pressed={!view.skills}
@@ -494,8 +535,8 @@ export function DanProfile({
                     <button
                       key={c.cid}
                       aria-pressed={course === c}
-                      data-unplayed={c[key]?.status === 'NONE'}
-                      data-pass={c[key]?.status === 'PASS'}
+                      data-unplayed={courseView(c,key).status === 'NONE'}
+                      data-pass={courseMatches(c,key,'PASS')}
                       onClick={() => setView({ ...view, cid: c.cid })}
                     >
                       <Logo course={c} track={key} />
@@ -508,12 +549,14 @@ export function DanProfile({
                 <h3>
                   {course.label} · CID {course.cid}
                 </h3>
+                {key === 'gokou' && course.gokou?.status === 'NONE' && course.standard.status === 'PASS' &&
+                  <p className="dan54-hint">{t('dan.retryGokou54')}</p>}
                 <Result
                   key={view.index + key + course.cid}
                   track={key}
                   series={active.series} mark={course.mark}
-                  mode={active.mode}
-                  record={course[key]!}
+                  earned={key === 'standard' && course.gokou?.status === 'PASS'}
+                  record={courseView(course,key)}
                 />
               </>
             ) : (

@@ -494,6 +494,7 @@ export function ModIcon({ mod, size = 20, className, style, title }: ModIconProp
 }
 
 export type ModIconsProps = {
+  dan?: boolean
   value: unknown
   size?: number
   none?: boolean
@@ -512,6 +513,7 @@ type HoverPopoverState = {
 }
 
 export function ModIcons({
+  dan = false,
   value,
   size = 20,
   none = false,
@@ -521,10 +523,14 @@ export function ModIcons({
   className,
 }: ModIconsProps) {
   const { lang, t } = useI18n()
-  const keys = decodeModKeys(value)
+  const keys = dan && Array.isArray(value)
+    ? [...new Set(value.flatMap(v => typeof v === 'string' ? resolveModKey(v) ?? [] : []))]
+    : decodeModKeys(value)
+  const labelFor = (key: ModKey) => dan && key === 'luck' ? 'Random' : modLabelFor(key, t)
   const enablePopover = variant !== 'tooltip'
   const [hoverTip, setHoverTip] = useState<HoverPopoverState | null>(null)
   const rootRef = useRef<HTMLSpanElement>(null)
+  const modal = dan && hoverTip ? rootRef.current?.closest('dialog[open]') : null
   const tipRef = useRef<HTMLDivElement>(null)
   const lastPointerTypeRef = useRef<string>('')
   const lastTouchDownAtRef = useRef<number>(0)
@@ -553,6 +559,8 @@ export function ModIcons({
 
   useLayoutEffect(() => {
     if (!hoverTip || !tipRef.current || typeof window === 'undefined') return
+    // A body portal alone is behind a native modal. Promote the hint into its top layer.
+    if (modal && tipRef.current.showPopover && !tipRef.current.matches(':popover-open')) tipRef.current.showPopover?.()
     const tipWidth = tipRef.current.offsetWidth
     if (!tipWidth) return
     const viewportW = document.documentElement.clientWidth || window.innerWidth
@@ -645,7 +653,7 @@ export function ModIcons({
     .filter(Boolean)
     .join(' ')
 
-  const activeLabel = hoverTip ? modLabelFor(hoverTip.key, t) : ''
+  const activeLabel = hoverTip ? labelFor(hoverTip.key) : ''
   const activeScore = hoverTip ? modScoreInfo(hoverTip.key) : null
   const activeRateText = activeScore
     ? activeScore.formatted ?? ct(lang, 'mod.tooltip.unranked')
@@ -655,7 +663,7 @@ export function ModIcons({
     <>
       <span ref={rootRef} className={rootClass}>
         {keys.map((key) => {
-          const label = modLabelFor(key, t)
+          const label = labelFor(key)
           const score = modScoreInfo(key)
           const rateText = score.formatted ?? ct(lang, 'mod.tooltip.unranked')
           return (
@@ -664,6 +672,13 @@ export function ModIcons({
               className="mod-icon-item"
               aria-label={`${label} (${ct(lang, 'mod.tooltip.scoreRate')} ${rateText})`}
               data-mod={key}
+              onKeyDown={dan ? e => {
+                if (e.key === 'Enter' || e.key === ' ') {
+                  e.preventDefault()
+                  e.stopPropagation()
+                  openTip(key, e.currentTarget)
+                }
+              } : undefined}
               data-stop-row-click={enablePopover ? 'true' : undefined}
               tabIndex={enablePopover ? 0 : undefined}
               onPointerDown={
@@ -739,6 +754,7 @@ export function ModIcons({
         createPortal(
           <div
             ref={tipRef}
+            popover={modal ? 'manual' : undefined}
             role="tooltip"
             className={`mod-tooltip${hoverTip.placement === 'above' ? ' is-above' : ''}`}
             style={{
@@ -758,7 +774,7 @@ export function ModIcons({
               </span>
             </span>
           </div>,
-          document.body
+          modal ?? document.body
         )}
     </>
   )
