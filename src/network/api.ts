@@ -2059,6 +2059,11 @@ export type DanSource = {
   client: string
   platform?: 'pc' | 'mobile'
   judge: 'A' | 'B' | 'C' | 'D' | 'E'
+  // V61 核验字段：原始判定、归一化判定、成绩 ID 与时间戳（Unix 秒）。
+  rawJudge?: 'A' | 'B' | 'C' | 'D' | 'E'
+  normalizedJudge?: 'A' | 'B' | 'C' | 'D' | 'E'
+  scoreId?: number
+  timestamp?: number
   legacy437Overwritten?: boolean
 }
 export type DanPlay = DanSource & {
@@ -2070,6 +2075,7 @@ export type DanPlay = DanSource & {
 export type DanResult = {
   verifiedSource?: DanSource
   failReason?: string
+  requiredJudge?: 'A' | 'B' | 'C' | 'D' | 'E'
   status: 'PASS' | 'Choke' | 'FAIL' | 'NONE'
   line: number
   play?: DanPlay
