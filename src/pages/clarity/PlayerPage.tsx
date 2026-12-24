@@ -1,3 +1,4 @@
+import { danSummary } from '../../components/danDisplay'
 import { DanModes } from '../../components/DanModes'
 import { useDanSets } from '../../components/useDanSets'
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
@@ -249,7 +250,7 @@ export function PlayerPage() {
   )
 
   const [info, setInfo] = useState<RespPlayerInfoData | undefined>()
-  const danSets = useDanSets(playerId && info?.uid === playerId &&
+  const { sets: danSets, state: danState, retry, skipped, raw } = useDanSets(playerId && info?.uid === playerId &&
     (info.showDanCertification === 1 || info.showDanCertification === null) ? playerId : undefined)
   const [infoLoading, setInfoLoading] = useState(false)
   const [infoError, setInfoError] = useState('')
@@ -1180,6 +1181,20 @@ export function PlayerPage() {
         )}
       </section>
 
+      {danState !== 'off' && danState !== 'ready' && (
+        <section role="status" className="surface-sheet dan-panel">
+          {t('dan.title')} · {t('dan.' + danState + '53')}
+          {danState === 'error' && <button onClick={retry}>{t('dan.retry53')}</button>}
+        </section>
+      )}
+      {skipped.length > 0 && <p role="status">{t('dan.partial53')} ({skipped.length})</p>}
+      {import.meta.env.DEV && !!raw && <details className="surface-sheet dan-panel dan-debug">
+        <summary>V60 · API /player/dan · {danSets.length} sets · skipped CID: {skipped.join(', ') || '—'}</summary>
+        <pre>{JSON.stringify(danSummary(danSets),null,2)}</pre>
+        <a download="dan-summary.json" href={'data:application/json;charset=utf-8,' +
+          encodeURIComponent(JSON.stringify(danSummary(danSets),null,2))}>↓ dan-summary.json</a>
+        <details><summary>Raw JSON · /player/dan</summary><pre>{JSON.stringify(raw,null,2)}</pre></details>
+      </details>}
       {danSets.length > 0 && (
         <section className="section-block">
           <DanModes key={playerId} sets={danSets} mode={activeRank?.mode ?? selectedMode ?? danSets[0].mode}

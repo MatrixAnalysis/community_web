@@ -1,6 +1,6 @@
-# 玩家段位认证 V49 · v3 服务端对接
+# 玩家段位认证 V60 · v3 服务端对接
 
-以下是前端期望的协议，尚未联调。默认 API 根地址为 https://api.mugzone.net/api，可由 VITE_API_BASE 覆盖。
+以下为 V51 对接约定，新增字段需服务端支持。默认 API 根地址为 https://api.mugzone.net/api，可由 VITE_API_BASE 覆盖。
 
 ## 资料与偏好
 
@@ -38,8 +38,29 @@
 - series / mode / keyCount / SID 分别为 v3 / 0 / 4 / 5000、6000，6k / 0 / 6 / 17340，ring / 6 / 省略 / 5210，catch / 3 / 省略 / 6767。4K v4 由前端预留。SID 用于后端定位谱集，整段和单谱分别按真实 CID 关联。
 - courses 必须按段位从低到高排列，常规在前、发狂在后。最后一条 PASS 为生涯最高。mark 使用 REG-00 至 REG-10、EX-01 至 EX-09、EX-FINAL，无字标时省略并使用 label。
 - standard 必填，gokou 仅适用于支持后光的系列。play 为首次合格记录，未过时可给最佳尝试。best 为对应轨道更高的历史最佳。singles 保存各单谱结果，first 可附首次结果。stats 顺序为总分、最大连击、BEST、COOL、GOOD、MISS。acc 和 line 均用百分数数值。
-- 服务端核验判定、原始精度、MOD 和暂停。Ring 要求 E 判 ≥97%，6K 与 Catch 要求 C 判 ≥96%，这三者均无 MOD、无暂停。4K v3 按客户端与段位区分，Malody V 常规 0–5、6–10、发狂 1–5、6–Final 分别为 95%、95.5%、96%、96.5%，4.3.7 常规 95%、发狂 96%。标准与后光分开统计。其他条件满足且低于线不超过 0.05 个百分点为 Choke。未挑战 NONE。
+- 服务端核验判定、原始精度和 MOD。Ring 要求 E 判 ≥97%，6K 与 Catch 要求 C 判 ≥96%。4K v3 按客户端与段位区分，Malody V 常规 0–5、6–10、发狂 1–5、6–Final 分别为 95%、95.5%、96%、96.5%，4.3.7 常规 95%、发狂 96%。标准与后光分开统计。其他条件满足且低于线不超过 0.05 个百分点为 Choke。未挑战 NONE。
 - rating 可选。lifetime 为生涯，year 为近一年，gokou 下同。评分算法需与维护者确认。不要向正式接口写入演示成绩。
+
+## V51 统一 MOD 白名单
+
+4K v3（标准及后光）、6K、Ring、Catch 共用。4K v4 保持预留。仅调整 MOD 条件，判定档位和准度基准不变。仅检查实际使用的游戏 MOD，判定、客户端等独立字段不属于 MOD。
+
+- 允许无 MOD 或 Const、Flip、Dash、Rush、Random 任意组合。只要存在 Slow 或任意其他 MOD，该次成绩无效，即使 ACC 达线。不得用字符串包含判断。
+- 服务端先按客户端版本将原始标记解码为完整的 MOD 名称列表，保留未知位。空数组代表确定未使用 MOD。历史字段缺失时回查原始数据，无法确认时标为待核实，不得当作空数组或直接判 FAIL。不要从准度、日期、判定等级推测 MOD。
+- 对每条整段和独立单谱成绩先过滤非法 MOD，再按原有判定、ACC、客户端和轨道规则选择首次合格、历史最佳和能力统计。非法高分不得覆盖较低的有效合格成绩。只有展示的失败尝试确因非法 MOD 失效时返回 failReason = INVALID_MOD，不能判为 Choke。
+- play、best 及单谱 play 可带 mods。例：合法 ["Flip","Rush"]，非法 ["Flip","Slow"]。旧接口缺少 mods 时前端不显示 MOD 信息，仍以服务端 status 为准。
+- 上线时重算历史记录并更新缓存。排行榜只有单条最高纪录时，需补查历史，不能据此断言玩家从未合格。
+
+服务端判定示意（输入为已解码的完整列表）：
+
+```js
+const allowed = new Set(['const', 'flip', 'dash', 'rush', 'random'])
+function checkMods(mods) {
+  if (!Array.isArray(mods)) return 'UNKNOWN'
+  return mods.every(m => typeof m === 'string' && allowed.has(m.trim().toLowerCase()))
+    ? 'OK' : 'INVALID_MOD'
+}
+```
 
 ## V50 在线排行榜状态
 
@@ -58,19 +79,29 @@ false 显示“该段位未开放在线排行榜，暂时无法获取段位成�
 ## 前端类型原文
 
 ```ts
-export type DanPlay = {
+export type DanSource = {
   client: string
+  platform?: 'pc' | 'mobile'
   judge: 'A' | 'B' | 'C' | 'D' | 'E'
+  legacy437Overwritten?: boolean
+}
+export type DanPlay = DanSource & {
+  mods?: string[]
   acc: number
   date: string
   stats?: [number, number, number, number, number, number]
 }
-type DanResult = {
+export type DanResult = {
+  verifiedSource?: DanSource
+  failReason?: string
   status: 'PASS' | 'Choke' | 'FAIL' | 'NONE'
   line: number
   play?: DanPlay
 }
-export type DanRecord = DanResult & {
+export type DanRecord = Omit<DanResult, 'status'> & {
+  status: DanResult['status'] | 'GOKOU_ONLY'
+  reason?: string
+  lastAttempt?: DanResult
   best?: DanPlay
   singles?: (DanResult & { skill: string; cid: number; title: string; first?: DanResult })[]
 }
@@ -97,3 +128,64 @@ export type DanSet = {
   rating?: { lifetime?: DanRating; year?: DanRating; gokou?: { lifetime?: DanRating; year?: DanRating } }
 }
 ```
+
+## V52 展示与联调
+
+沿用 V51 接口。仅在 v3 的 mark 和 play.client 均可识别时按规则展示合格线。若与接口 line 不同，同时列出接口原值。缺少游玩详情时沿用接口值。前端不改写 status，不推断 MOD，不互相补算标准和后光。
+
+FAIL 且准度达线时提示核查资格，INVALID_MOD 优先显示明确原因。服务端仍需核查历史认证来源、合格线及 MOD。若 PASS 无 play，保留合格状态并显示详情缺失。
+
+本地开发时在玩家页 URL 加 ?danDebug=1，展开段位详情内的 API 区块查看当前轨道记录。请勿提交玩家原始数据。
+回归测试使用 Node 22.13+ 或 24，运行 node --experimental-strip-types --test scripts/danDisplay.test.mjs。
+
+## V53 段位概览
+
+无需新增接口。按各轨道返回的有效记录计算合格数及总数，不根据 ACC 改判。最高段位按等级排序，时间轴仅列有日期的合格记录。best 沿用服务端对应轨道的有效最佳，首次详情缺失时仍可展示，首次详情存在时仅显示更高 ACC。
+
+开发模式 ?danDebug=1 提供当前响应原文及仅含汇总计数的 dan-summary.json。统计按标准与后光分别计入记录数，同一段位可能计两次。字段未返回不能证明服务端未实现。原始数据可能包含个人信息，请勿公开提交。
+
+## V54 标准与后光独立登记
+
+先发布支持新枚举的前端，再按版本开关启用服务端。旧版前端会过滤未知状态。仅针对支持后光的段位。
+
+1. 仅由服务端从可信历史或认证表判定。按 UID、系列、版本、整段 CID 校验归属，依据客户端映射判定，查原始 MOD 位、原始 ACC、完整通关标志与谱面版本。复用各版本实际规则。缺少证据时待核实，禁止把未查询或接口故障当作无记录。
+2. 优先保留已有可信标准 PASS，即使详情丢失。确认无可验证标准合格且有已核验后光 PASS，才返回下例。禁止依据最高分、E 字母、客户端提交的状态或缺少 play 推断。旧接口的展示规则见 V56。
+3. standard 不填后光 play/best。可在 standard.lastAttempt 保留真实标准 FAIL 或 Choke 详情。GOKOU_ONLY 计入综合 PASS 和最高段位，不生成标准成绩。无后光挑战时 gokou.status 为 NONE，禁止将 C 成绩复制为后光 FAIL。
+4. 在排行榜最高分去重之前消费每条已验证成绩。按 (uid,series,version,cid,track) 分轨持久化，事务中按事件 ID 幂等处理，首次取最早有效通过，最佳取同轨最高有效 ACC。重复、乱序、并发和低分不得覆盖其他轨道。提交后刷新资料和段位缓存。旧认证标记需核查来源，无法追溯的标准成绩不伪造日期。仅有最高分接口无法完成补录。
+5. 回归验收包括 E 99.72 后再打 C 96.57（Malody V 9th），两轨均 PASS，反序同理。非法 MOD、未知位、未完成或不匹配 CID 不可登记。只有后端能保存低分补录后才可上线重新挑战提示。沿用隐私权限。
+ 
+示例为模拟数据。
+```json
+{"cid":113074,"label":"9th Dan","mark":"REG-09","standard":{"status":"GOKOU_ONLY","line":95.5,"reason":"NO_VERIFIABLE_STANDARD_RECORD"},"gokou":{"status":"PASS","line":95.5,"play":{"client":"Malody V","judge":"E","acc":99.72,"date":"2026-08-15","mods":[]}}}
+```
+
+## V55 列表展示
+
+标题栏切换标准与后光。未合格筛选合并 FAIL 和 Choke，原始状态及单条展示不变。移除双栏进度卡，无新增接口要求。
+
+## V56 合格资格合并，成绩分轨保存（优先于旧版展示约定）
+
+每系列每 CID 返回一条记录。标准页 PASS 和最高段位采用 standard PASS 或 gokou PASS 的并集。已取得后光合格是 PASS 的子集，不能再相加。未合格、无记录均排除已后光合格的段位。时间轴仍按各轨道实际合格日期展示。
+旧接口标准 FAIL、Choke 或 NONE 同时后光 PASS 时，仅显示已取得后光合格，不推断历史缺失，也不改写原始记录。只有服务端正式确认 GOKOU_ONLY 才提示重打。两轨均通过时标准栏展示标准成绩及后光标记，后光栏展示后光成绩。
+无 MOD 必须接受，已确认无 MOD 返回空数组。字段缺失不等于空数组。Malody V 4K v3 允许 C/D 独立补录标准成绩，E 记录后光。旧客户端按既有映射。按原始精度核验，列表仅显示判定和 ACC，详情保留合格线。
+
+## V58 段位 MOD 图标
+
+顶部固定列出 Const、Flip、Dash、Rush、Random。图标和单个 MOD 的分数倍率取自官网 ModIcons，Random 沿用 Luck 图标。此处不计算总倍率，不修改 ACC、状态或资格。
+每一条 play 或 best 分别返回该次实际使用的 mods 字符串数组，例如 ["Flip","Dash"]。单项、后光和标准成绩不可互相借用。空数组表示确定无 MOD，旧数据缺失则不猜测。失败记录也应返回实际 MOD，包括不允许的 Slow 等。不能识别的名称保留文字。
+
+## V59 后光来源及覆盖（优先于 V52、V56 的无详情兼容规则）
+
+仅 4K v3/v4。Malody V（含 PC V）及移动端仅 E 可进入后光。旧 PC 4.3.7 仅原始 D 判可进入后光。先判客户端，再判原始判定。非后光尝试不作为后光 FAIL / Choke。符合后光判定但准度不够的真实尝试仍显示。无对应记录保留段位行，状态 NONE。
+
+后端按 UID、系列、版本及实际 CID，使用权威的成绩替换事件和被替换记录 ID 判断覆盖。在 V 或移动端确实覆盖旧 PC 4.3.7 后，将被覆盖的旧记录从降档认证候选中移除，再重算两轨首次、最佳、失败尝试、单项、峰值及能力统计并刷新缓存。禁止从日期、ACC、同时存在两轨或登录设备推断覆盖。新成绩按自身客户端独立核验，不能继承旧判定。不要删除原始历史。
+
+建议直接返回重算后的记录。过渡期可在每个被替换的旧 play、best 或 verifiedSource 上标记 legacy437Overwritten:true。没有 play 时，后端可在可信认证记录上返回 verifiedSource，例如 {"client":"Malody V","platform":"mobile","judge":"E"}。必须使用真实核验结果。没有来源证据时保留服务端认证状态，不补造分数。旧 client 为 4.3.7 且未提供 platform 时按 PE 解释（明确 PC 标识除外）。客户端仅能过滤已返回的记录，不能回查历史或重算服务器评级。
+
+
+## V61 客户端兼容与认证展示（优先于 V59 冲突条款）
+
+- 4.3.7 无法区分 PC/PE 时统一按 PE 标准：保留原始 Judge，4K v3 常规 C 及以上 ≥95%，发狂 C 及以上 ≥96%，后光 E 且达到对应 ACC 线。明确旧 PC 才沿用旧映射。其他系列原有判定、ACC、MOD 规则不变。
+- 前端保留服务端 PASS、FAIL、Choke 及成绩；后光来源不一致时提示核实，不自行授予或撤销认证。PASS 缺少 play 或 verifiedSource 仍保留 PASS，不伪造明细。明确标记 legacy437Overwritten 的旧成绩继续按 V59 移除。
+- 服务端必须按实际成绩独立核验标准及后光；不应将非后光尝试复制到后光轨道。若旧接口仍返回该记录，前端保留并提示核实。NONE 表示无对应挑战，不用于掩盖来源未知的记录。
+- FAIL 达线不自动改 PASS；未知 MOD 不等于无 MOD。服务端需排查原始成绩 ID、认证成绩 ID、判定、平台、MOD 及 failReason。
