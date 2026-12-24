@@ -46,7 +46,7 @@ function Score({ play }: { play: DanPlay }) {
   return (
     <span className="dan-score-group">
     <DanMods mods={play.mods} />
-    <strong className="dan-score num">
+    <strong className="dan-score">
       <span
         style={{
           color: {
@@ -85,7 +85,7 @@ function Stats({ play }: { play: DanPlay }) {
 function Result({ earned, series, mark, record, track }: { earned?: boolean; series: DanSet["series"]; mark?: string; record: DanRecord; track: Track }) {
   const { t } = useI18n()
   const { play, status, best, singles } = record
-  const { line, mismatch, note } = danDisplay(series, mark, record)
+  const { line, mismatch, note } = danDisplay(series, mark, record, track)
   const only = status === 'GOKOU_ONLY'
   const attempt = record.lastAttempt
   const pass = status === 'PASS'

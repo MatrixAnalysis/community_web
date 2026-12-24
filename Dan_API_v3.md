@@ -180,4 +180,12 @@ FAIL 且准度达线时提示核查资格，INVALID_MOD 优先显示明确原因
 
 后端按 UID、系列、版本及实际 CID，使用权威的成绩替换事件和被替换记录 ID 判断覆盖。在 V 或移动端确实覆盖旧 PC 4.3.7 后，将被覆盖的旧记录从降档认证候选中移除，再重算两轨首次、最佳、失败尝试、单项、峰值及能力统计并刷新缓存。禁止从日期、ACC、同时存在两轨或登录设备推断覆盖。新成绩按自身客户端独立核验，不能继承旧判定。不要删除原始历史。
 
-建议直接返回重算后的记录。过渡期可在每个被替换的旧 play、best 或 verifiedSource 上标记 legacy437Overwritten:true。没有 play 时，后端可在可信认证记录上返回 verifiedSource，例如 {"client":"Malody V","platform":"mobile","judge":"E"}。必须使用真实核验结果。没有来源证据则后光暂不展示，不补造分数。旧 client 为 4.3.7 且未提供 platform 时沿用 PC 解释，移动端务必传 platform:"mobile"。客户端仅能过滤已返回的记录，不能回查历史或重算服务器评级。
+建议直接返回重算后的记录。过渡期可在每个被替换的旧 play、best 或 verifiedSource 上标记 legacy437Overwritten:true。没有 play 时，后端可在可信认证记录上返回 verifiedSource，例如 {"client":"Malody V","platform":"mobile","judge":"E"}。必须使用真实核验结果。没有来源证据时保留服务端认证状态，不补造分数。旧 client 为 4.3.7 且未提供 platform 时按 PE 解释（明确 PC 标识除外）。客户端仅能过滤已返回的记录，不能回查历史或重算服务器评级。
+
+
+## V61 客户端兼容与认证展示（优先于 V59 冲突条款）
+
+- 4.3.7 无法区分 PC/PE 时统一按 PE 标准：保留原始 Judge，4K v3 常规 C 及以上 ≥95%，发狂 C 及以上 ≥96%，后光 E 且达到对应 ACC 线。明确旧 PC 才沿用旧映射。其他系列原有判定、ACC、MOD 规则不变。
+- 前端保留服务端 PASS、FAIL、Choke 及成绩；后光来源不一致时提示核实，不自行授予或撤销认证。PASS 缺少 play 或 verifiedSource 仍保留 PASS，不伪造明细。明确标记 legacy437Overwritten 的旧成绩继续按 V59 移除。
+- 服务端必须按实际成绩独立核验标准及后光；不应将非后光尝试复制到后光轨道。若旧接口仍返回该记录，前端保留并提示核实。NONE 表示无对应挑战，不用于掩盖来源未知的记录。
+- FAIL 达线不自动改 PASS；未知 MOD 不等于无 MOD。服务端需排查原始成绩 ID、认证成绩 ID、判定、平台、MOD 及 failReason。

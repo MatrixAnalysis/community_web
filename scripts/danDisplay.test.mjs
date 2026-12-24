@@ -90,22 +90,27 @@ function fromServer(play,extra={}) {
  const standard={status:'GOKOU_ONLY',line:96}
  return prepareDan([{series:'v3',courses:[{cid:113081,label:'Ex-6',standard,gokou}]}]).sets[0].courses[0]
 }
-for(const [client,judge,platform,legacy437Overwritten,expected] of [
+for(const [client,judge,platform,legacy437Overwritten,valid] of [
  ['Malody V','C','pc',false,false],['Malody V','D','mobile',false,false],
  ['Malody V','E','pc',false,true],['PE','E','mobile',false,true],
  ['4.3.7','D','pc',false,true],['4.3.7','E','pc',false,false],
  ['4.3.7','D','pc',true,false],['4.3.7','D','mobile',false,false],
- ['4.3.7','E','mobile',false,true],['4.3.7','D',undefined,undefined,true]
+ ['4.3.7','E','mobile',false,true],['4.3.7','D',undefined,undefined,false],
+ ['4.3.7','E',undefined,undefined,true],['PC 4.3.7','D',undefined,undefined,true]
 ]){
  test(JSON.stringify([client,judge,platform,legacy437Overwritten]),()=>{
    const c=fromServer({client,judge,platform,legacy437Overwritten})
-   assert.equal(courseMatches(c,'standard','PASS'),expected)
-   assert.equal(courseMatches(c,'gokou','PASS'),expected)
-   if(!expected) assert.equal(c.gokou.play,undefined)
+   assert.equal(courseMatches(c,'standard','PASS'),!legacy437Overwritten)
+   assert.equal(courseMatches(c,'gokou','PASS'),!legacy437Overwritten)
+   if(legacy437Overwritten) assert.equal(c.gokou.play,undefined)
+   else assert.equal(danDisplay('v3','EX-06',c.gokou,'gokou').note,valid?undefined:'dan.sourceMismatch')
  })
 }
-test('no source means no visible Gokou; verified legacy evidence accepted',()=>{
- assert.equal(fromServer(undefined).gokou.status,'NONE')
+test('server PASS without details remains visible; no score invented',()=>{
+ const c=fromServer(undefined)
+ assert.equal(c.gokou.status,'PASS')
+ assert.equal(c.gokou.play,undefined)
+ assert.equal(c.standard.status,'GOKOU_ONLY')
  assert.equal(fromServer(undefined,{verifiedSource:{client:'Malody V',judge:'E'}}).gokou.status,'PASS')
 })
 test('remove stale standard and single scores and stale best separately',()=>{
@@ -118,4 +123,32 @@ test('remove stale standard and single scores and stale best separately',()=>{
  assert.equal(c.gokou.singles[0].play,undefined)
  const s=prepareDan([{series:'v3',courses:[{cid:1,label:'1st',standard:{...row,play:{...stale,judge:'B'}}}]}])
  assert.equal(s.sets[0].courses[0].standard.status,'NONE')
+})
+
+// Representative fixtures from five reported API responses (not full payloads).
+for(const [uid,series,cid,mark,client,judge,acc,line,status,track] of [
+ [100704,'v3',113065,'REG-00','Malody V','E',99.74967,95,'FAIL','standard'],
+ [120486,'v3',113075,'REG-10','4.3.7','E',98.90073,95,'FAIL','gokou'],
+ [5610,'v3',113075,'REG-10','Malody V','C',95.88063,95,'FAIL','standard'],
+ [377145,'v3',113078,'EX-03','4.3.7','C',96.44980,96,'FAIL','standard'],
+ [377145,'catch',161467,undefined,'4.3.7','E',99.991287,96,'FAIL','standard'],
+ [374,'ring',116548,undefined,'4.3.7','E',99.164007,97,'FAIL','standard'],
+ [374,'ring',116549,undefined,'4.3.7','E',99.155145,97,'PASS','standard'],
+ [5610,'6k',116109,undefined,'4.3.7','C',96.91955,96,'PASS','standard']
+]) test(`API fixture ${uid}/${cid}/${track}`,()=>{
+ const play={client,judge,acc}; const record={status,line,play}
+ const course={cid,label:'test',mark,standard:{status:'NONE',line},[track]:record}
+ const result=prepareDan([{series,courses:[course]}]).sets[0].courses[0][track]
+ assert.equal(result.status,status)
+ assert.deepEqual(result.play,play)
+ const display=danDisplay(series,mark,result,track)
+ assert.equal(display.line,uid===5610 && series==='v3'?95.5:line)
+ assert.equal(display.note,status==='FAIL'?'dan.checkEligibility':undefined)
+})
+test('non-E unknown 4.3.7 failure stays visible without awarding Gokou',()=>{
+ const record={status:'FAIL',line:95,play:{client:'4.3.7',judge:'D',acc:99}}
+ const c=prepareDan([{series:'v3',courses:[{cid:1,label:'1st',standard:record,gokou:record}]}]).sets[0].courses[0]
+ assert.equal(c.gokou.status,'FAIL')
+ assert.equal(courseMatches(c,'gokou','PASS'),false)
+ assert.equal(danDisplay('v3','REG-01',c.gokou,'gokou').note,'dan.sourceMismatch')
 })

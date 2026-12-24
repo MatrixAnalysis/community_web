@@ -1,7 +1,7 @@
 import type { DanRecord, DanSet, DanResult, DanSource } from '../network/api'
 
 // Display only. The server owns eligibility, MOD validation and certification.
-export function danDisplay(series: DanSet['series'], mark: string | undefined, record: DanRecord) {
+export function danDisplay(series: DanSet['series'], mark: string | undefined, record: DanRecord, track?: 'standard' | 'gokou') {
   const { play, status, failReason } = record
   let line = Number.isFinite(record.line) ? record.line : undefined
   const match = mark?.match(/^(REG-(0[0-9]|10)|EX-(0[1-9]|FINAL))$/)
@@ -11,8 +11,12 @@ export function danDisplay(series: DanSet['series'], mark: string | undefined, r
     line = (match[2] ? 95 : 96) + (play.client === 'Malody V' && high ? 0.5 : 0)
   }
   const mismatch = Number.isFinite(record.line) && line !== record.line
-  const note = status !== 'FAIL' ? undefined
-    : failReason === 'INVALID_MOD' ? 'dan.invalid'
+  const source = play ?? record.verifiedSource
+  const sourceMismatch = track === 'gokou' && (series === 'v3' || series === 'v4') &&
+    status !== 'NONE' && source && !gokouSource(source)
+  const note = status === 'FAIL' && failReason === 'INVALID_MOD' ? 'dan.invalid'
+    : sourceMismatch ? 'dan.sourceMismatch'
+    : status !== 'FAIL' ? undefined
     : play && line !== undefined && play.acc >= line ? 'dan.checkEligibility' : undefined
   return { line, mismatch, note }
 }
@@ -26,27 +30,32 @@ export function courseRank(c: DanSet['courses'][number]) {
 }
 
 // Use only explicit source information. Dates and cross-track scores do not prove replacement.
-function pc437(p: DanSource) {
-  return p.platform !== 'mobile' && /^(?:PC[ -]?)?4[.]?3[.]?7(?: PC)?$/i.test(p.client?.trim())
+function is437(p: DanSource) {
+  return /^(?:PC[ -]?)?4[.]?3[.]?7(?: PC)?$/i.test(p.client?.trim())
 }
-function eligibleSource(p: DanSource | undefined, gokou: boolean) {
-  if (!p) return !gokou
-  if (pc437(p)) return p.legacy437Overwritten !== true && (!gokou || p.judge === 'D')
-  if (!gokou) return true
-  return p.judge === 'E' && (p.platform === 'mobile' ||
+function pc437(p: DanSource) {
+  return is437(p) && (p.platform === 'pc' ||
+    (!p.platform && /PC/i.test(p.client)))
+}
+function gokouSource(p: DanSource) {
+  if (pc437(p)) return p.judge === 'D'
+  return p.judge === 'E' && (is437(p) || p.platform === 'mobile' ||
     /^(?:Malody V|V|Malody PE|PE|Mobile|Android|iOS)$/i.test(p.client?.trim()))
 }
-function filteredRecord(r: DanRecord, gokou: boolean): DanRecord {
-  const clean = (row: DanResult): DanResult => eligibleSource(row.play ?? row.verifiedSource, gokou)
-    ? row : {status:'NONE', line:row.line}
+// Only an explicit replacement marker proves that a historical score is stale.
+// Missing platform/source or an inconsistent judge must not erase API records.
+function stale(p: DanSource | undefined) {
+  return !!p && is437(p) && p.legacy437Overwritten === true
+}
+function filteredRecord(r: DanRecord): DanRecord {
+  const clean = (row: DanResult): DanResult => stale(row.play ?? row.verifiedSource)
+    ? {status:'NONE', line:row.line} : row
   const singles = r.singles?.map(s => ({
     ...clean(s), cid:s.cid, skill:s.skill, title:s.title, first:s.first && clean(s.first)
   }))
   const lastAttempt = r.lastAttempt && clean(r.lastAttempt)
-  if (!eligibleSource(r.play ?? r.verifiedSource, gokou)) {
-    return {status:'NONE', line:r.line, singles}
-  }
-  return {...r, singles, lastAttempt, best:eligibleSource(r.best,gokou) ? r.best : undefined}
+  if (stale(r.play ?? r.verifiedSource)) return {status:'NONE', line:r.line, singles}
+  return {...r, singles, lastAttempt, best:stale(r.best) ? undefined : r.best}
 }
 
 export function prepareDan(sets: DanSet[]) {
@@ -67,8 +76,8 @@ export function prepareDan(sets: DanSet[]) {
       return false
     }).map(raw => {
       const c = series === 'v3' || series === 'v4' ? {
-        ...raw, standard:filteredRecord(raw.standard,false),
-        gokou:raw.gokou && filteredRecord(raw.gokou,true)
+        ...raw, standard:filteredRecord(raw.standard),
+        gokou:raw.gokou && filteredRecord(raw.gokou)
       } : raw
       if (c.standard.status === 'GOKOU_ONLY' && c.gokou?.status !== 'PASS') {
         return {...c,standard:{status:'NONE' as const,line:c.standard.line,singles:c.standard.singles}}
@@ -87,8 +96,10 @@ export function prepareDan(sets: DanSet[]) {
 // Export aggregate counts only. Never include player IDs, dates or scores.
 export function danSummary(sets: DanSet[]) {
   return sets.map(s => {
-    const records = s.courses.flatMap(c => [c.standard,c.gokou].flatMap(r =>
-      r ? [{r, display:danDisplay(s.series,c.mark,r)}] : []))
+    const records = s.courses.flatMap(c => (['standard','gokou'] as const).flatMap(track => {
+      const r = c[track]
+      return r ? [{r, display:danDisplay(s.series,c.mark,r,track)}] : []
+    }))
     return {
       series:s.series, gokouOnly:s.courses.filter(c=>c.standard.status==='GOKOU_ONLY').length, courses:s.courses.length, ratingPresent:!!s.rating,
       records:records.length,
