@@ -54,6 +54,7 @@ const V3SubmitAll = lazy(() => import('./pages/store/SubmitAll'))
 const V3Command = lazy(() => import('./pages/admin/Command'))
 const V3SkinHash = lazy(() => import('./pages/admin/SkinHash'))
 const V3Running = lazy(() => import('./pages/admin/Running'))
+const V3OnlineEvent = lazy(() => import('./pages/admin/OnlineEvent'))
 const V3WikiEdit = lazy(() => import('./pages/wiki/WikiEdit'))
 const V3WikiMeta = lazy(() => import('./pages/wiki/WikiMeta'))
 const V3UserpageEdit = lazy(() => import('./pages/wiki/UserpageEdit'))
@@ -223,6 +224,7 @@ export default function App() {
       <Route path="/emiri/command" element={<V3Route Component={V3Command} />} />
       <Route path="/emiri/skinhash" element={<V3Route Component={V3SkinHash} />} />
       <Route path="/emiri/running" element={<V3Route Component={V3Running} />} />
+      <Route path="/emiri/online-event" element={<V3Route Component={V3OnlineEvent} />} />
 
       {/* Errors & Legacy Abandoned Routes */}
       {errorRoutes.map(({ path, component: Component }) => (

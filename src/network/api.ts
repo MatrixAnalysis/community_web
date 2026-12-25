@@ -1563,6 +1563,71 @@ export const fetchCommandAccess = () =>
   getJson<RespCommandAccess>('/emiria/command/access')
 
 
+export type RespOnlineEventAccess = {
+  code: number
+  data?: { allowed?: boolean; admin?: boolean }
+}
+
+export const fetchOnlineEventAccess = () =>
+  getJson<RespOnlineEventAccess>('/emiria/online-event/access', { allowBizError: true })
+
+export type RespOnlineEventConfig = {
+  code: number
+  message?: string
+  data?: {
+    server?: string
+    whitelist?: string[] | string
+    authMode?: string
+    authPath?: string
+  }
+}
+
+export const fetchOnlineEventConfig = () =>
+  getJson<RespOnlineEventConfig>('/emiria/online-event/config', { allowBizError: true })
+
+export type RespOnlineEventConfigSave = { code: number }
+
+export const saveOnlineEventConfig = (payload: {
+  server: string
+  whitelist: string[]
+  authMode: string
+  authPath: string
+}) =>
+  postForm<RespOnlineEventConfigSave>('/emiria/online-event/config/save', {
+    body: {
+      server: payload.server,
+      whitelist: JSON.stringify(payload.whitelist),
+      authMode: payload.authMode,
+      authPath: payload.authPath,
+    },
+    allowBizError: true,
+  })
+
+export type OnlineEventAllowedUser = {
+  uid: number
+  username?: string
+}
+
+export type RespOnlineEventAllowlist = {
+  code: number
+  data?: { list?: OnlineEventAllowedUser[] }
+}
+
+export const fetchOnlineEventAllowlist = () =>
+  getJson<RespOnlineEventAllowlist>('/emiria/online-event/allowlist', { allowBizError: true })
+
+export type RespOnlineEventAllowlistSave = { code: number }
+
+export const saveOnlineEventAllowlist = (payload: { act: 'add' | 'del'; uid: number }) =>
+  postForm<RespOnlineEventAllowlistSave>('/emiria/online-event/allowlist/save', {
+    body: {
+      act: payload.act,
+      uid: payload.uid,
+    },
+    allowBizError: true,
+  })
+
+
 export type SkinHashRow = {
   id: number
   skin: number

@@ -14,6 +14,7 @@ import { useI18n } from '../i18n'
 import { useTheme, type ThemePreference } from '../context/ThemeContext'
 import { useToast } from '../context/ToastContext'
 import { fetchTalkInbox, fetchTalkNotify, fetchUnreadMsg, markUserMsgRead } from '../network/pageAccount'
+import { fetchOnlineEventAccess } from '../network/api'
 import { formatTime, num } from '../utils/data'
 import { avatarUidUrl } from '../utils/formatters'
 import { isAssistant, isEditor, isOrgMember, isPublisher } from '../utils/auth'
@@ -177,6 +178,7 @@ export function SiteHeader() {
   )
   const canEditWiki = useMemo(() => isLoggedIn && isEditor(groups), [isLoggedIn, groups])
   const canManageOrg = useMemo(() => isLoggedIn && isOrgMember(groups), [isLoggedIn, groups])
+  const [canConfigureOnlineEvent, setCanConfigureOnlineEvent] = useState(false)
 
   const [isStuck, setIsStuck] = useState(false)
   const [activeFlyout, setActiveFlyout] = useState<NavId | null>(null)
@@ -271,6 +273,26 @@ export function SiteHeader() {
     window.addEventListener('resize', sync, { passive: true })
     return () => window.removeEventListener('resize', sync)
   }, [inboxOpen, notifyOpen, accountOpen])
+
+  // Show the online event config entry only to admins / explicitly allowlisted UIDs.
+  useEffect(() => {
+    if (!isLoggedIn || !uid) {
+      setCanConfigureOnlineEvent(false)
+      return
+    }
+    let cancelled = false
+    fetchOnlineEventAccess()
+      .then((res) => {
+        if (cancelled) return
+        setCanConfigureOnlineEvent(res?.code === 0 && res.data?.allowed === true)
+      })
+      .catch(() => {
+        if (!cancelled) setCanConfigureOnlineEvent(false)
+      })
+    return () => {
+      cancelled = true
+    }
+  }, [isLoggedIn, uid])
 
   // Lightweight 1-request unread indicator on login (V3 /account/msg/unread)
   useEffect(() => {
@@ -1187,12 +1209,19 @@ export function SiteHeader() {
                         <Link href="/history" role="menuitem" onClick={() => setAccountOpen(false)}>
                           {ct(lang, 'menu.history')}
                         </Link>
-                        {canManageOrg && (
+                        {(canManageOrg || canConfigureOnlineEvent) && (
                           <>
                             <hr />
-                            <Link href="/score/event/edit" role="menuitem" onClick={() => setAccountOpen(false)}>
-                              {ct(lang, 'menu.createEvent')}
-                            </Link>
+                            {canManageOrg && (
+                              <Link href="/score/event/edit" role="menuitem" onClick={() => setAccountOpen(false)}>
+                                {ct(lang, 'menu.createEvent')}
+                              </Link>
+                            )}
+                            {canConfigureOnlineEvent && (
+                              <Link href="/emiri/online-event" role="menuitem" onClick={() => setAccountOpen(false)}>
+                                {vt(lang, 'nav.onlineEventConfig')}
+                              </Link>
+                            )}
                           </>
                         )}
                         <hr />
@@ -1890,6 +1919,11 @@ export function SiteHeader() {
               )}
               {canManageOrg && (
                 <button type="button" onClick={() => goTo('/score/event/edit')}>{ct(lang, 'flyout.events.create')}</button>
+              )}
+              {canConfigureOnlineEvent && (
+                <button type="button" onClick={() => goTo('/emiri/online-event')}>
+                  {vt(lang, 'nav.onlineEventConfig')}
+                </button>
               )}
             </div>
           </div>
